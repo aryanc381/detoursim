@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-label="DetourSim: Rehearse the roadwork before you block the road">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f172a"/>
+      <stop offset="1" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#e8742c"/>
+      <stop offset="1" stop-color="#f5b041"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="320" rx="20" fill="url(#bg)"/>
+  <!-- road -->
+  <rect x="0" y="232" width="1200" height="56" fill="#0b1220"/>
+  <line x1="0" y1="260" x2="1200" y2="260" stroke="#94a3b8" stroke-width="3" stroke-dasharray="28 22" opacity="0.6"/>
+  <!-- barricade -->
+  <rect x="640" y="214" width="90" height="18" rx="3" fill="#e8742c"/>
+  <path d="M650 214 l14 18 M672 214 l14 18 M694 214 l14 18 M716 214 l14 18" stroke="#fff" stroke-width="5"/>
+  <!-- detour -->
+  <path d="M520 245 C 600 245, 590 200, 685 200 C 780 200, 770 245, 860 245" fill="none" stroke="url(#accent)" stroke-width="6" stroke-linecap="round" stroke-dasharray="2 12"/>
+  <circle cx="520" cy="245" r="8" fill="#2f8f83"/>
+  <circle cx="860" cy="245" r="8" fill="#2f8f83"/>
+  <!-- text -->
+  <text x="70" y="130" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="72" font-weight="700" fill="#ffffff">Detour<tspan fill="url(#accent)">Sim</tspan></text>
+  <text x="72" y="182" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="28" fill="#cbd5e1">Rehearse the roadwork before you block the road.</text>
+  <text x="72" y="216" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="18" fill="#94a3b8">A digital twin for construction work zones · Build with Gemini: Pune Metro Edition</text>
+</svg>
