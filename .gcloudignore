@@ -1,0 +1,2 @@
+# What gcloud uploads to Cloud Build: the same as the image's context.
+#!include:.dockerignore

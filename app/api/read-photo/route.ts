@@ -1,5 +1,6 @@
 import { fail, readPhoto } from "@/lib/api";
 import { readRoadPhoto } from "@/lib/gemini/read-photo";
+import { isLanguage } from "@/lib/i18n/languages";
 
 /**
  * Reads the road from a site photo: multipart form data with a `photo`
@@ -13,7 +14,7 @@ export async function POST(request: Request) {
   if (!photo) return fail(400, "No photo in the form");
 
   try {
-    const reading = await readRoadPhoto(photo.bytes, photo.mime);
+    const reading = await readRoadPhoto(photo.bytes, photo.mime, isLanguage(form.get("language")) ? (form.get("language") as "hi" | "mr") : "en");
     return Response.json({ reading });
   } catch (cause) {
     console.error("read-photo failed", cause);

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useT } from "@/lib/i18n/client";
 import { type Phase, type Plan, coversHour } from "@/lib/plan";
 import type { RunResult } from "@/lib/sim/simulate";
 
@@ -20,6 +21,7 @@ const clock = (minute: number) =>
  * barricade in proportion to its length.
  */
 export function QueueView({ plan, phase, result }: { plan: Plan; phase: Phase; result: RunResult }) {
+  const t = useT();
   const canvas = useRef<HTMLCanvasElement>(null);
   const [minute, setMinute] = useState(result.peakHour * 60);
   const [playing, setPlaying] = useState(false);
@@ -107,13 +109,13 @@ export function QueueView({ plan, phase, result }: { plan: Plan; phase: Phase; r
 
       // Labels.
       context.fillStyle = "#141b3c";
-      context.font = "500 12px \"Inter Variable\", system-ui, sans-serif";
+      context.font = "500 12px \"Inter Variable\", \"Noto Sans Devanagari Variable\", system-ui, sans-serif";
       const name =
         direction === "ab"
           ? `${plan.road.fromName} → ${plan.road.toName}`
           : `${plan.road.toName} → ${plan.road.fromName}`;
       context.fillText(
-        `${name}: ${lanes - closed} of ${lanes} lanes open · queue ${Math.round(queueM)} m`,
+        t("{name}: {open} of {lanes} lanes open, queue {queue} m", { name, open: lanes - closed, lanes, queue: Math.round(queueM) }),
         8,
         top - 6,
       );
@@ -123,9 +125,9 @@ export function QueueView({ plan, phase, result }: { plan: Plan; phase: Phase; r
     drawDirection("ba", 60 + plan.road.lanes.ab * LANE + 70);
 
     context.fillStyle = "#141b3c";
-    context.font = "600 14px \"Inter Variable\", system-ui, sans-serif";
-    context.fillText(`${clock(minute)} · ${working ? "work under way" : "no work, all lanes open"}`, 8, 22);
-  }, [plan, phase, result, minute, working, metresPerPixel]);
+    context.font = "600 14px \"Inter Variable\", \"Noto Sans Devanagari Variable\", system-ui, sans-serif";
+    context.fillText(`${clock(minute)}: ${working ? t("work under way") : t("no work, all lanes open")}`, 8, 22);
+  }, [plan, phase, result, minute, working, metresPerPixel, t]);
 
   return (
     <div className="flex flex-col gap-2">
@@ -142,10 +144,11 @@ export function QueueView({ plan, phase, result }: { plan: Plan; phase: Phase; r
             setPlaying(!playing);
           }}
         >
-          {playing ? "Pause" : `Play ${clock(Math.max(0, (result.peakHour - 1) * 60))}–${clock(Math.min(1439, (result.peakHour + 2) * 60))}`}
+          {playing ? t("Pause") : t("Play {from}–{to}", { from: clock(Math.max(0, (result.peakHour - 1) * 60)), to: clock(Math.min(1439, (result.peakHour + 2) * 60)) })}
         </button>
         <input
           type="range"
+          aria-label={t("Time of day")}
           min={0}
           max={1439}
           value={minute}

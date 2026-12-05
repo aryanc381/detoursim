@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { useRouter, useSelectedLayoutSegment } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { LanguageToggle, useLanguage, useT } from "@/lib/i18n/client";
+import type { Language } from "@/lib/i18n/languages";
+import { sampleName } from "@/lib/i18n/sample-names";
 import { type Direction, type Plan, PlanSchema } from "@/lib/plan";
 import { type Comparison, compare } from "@/lib/sim/simulate";
 import { STEPS, type StepSlug, isStep, stepForIssuePath, stepHref, stepIndex } from "@/lib/steps";
@@ -75,6 +78,26 @@ const issuesOf = (plan: Plan): PlanIssue[] | null => {
   }));
 };
 
+/** The sample with its names in the page's language. */
+function samplePlan(plan: Plan, language: Language): Plan {
+  const swap = (text: string) => sampleName(text, language);
+  return {
+    ...plan,
+    road: {
+      ...plan.road,
+      name: swap(plan.road.name),
+      fromName: swap(plan.road.fromName),
+      toName: swap(plan.road.toName),
+      map: plan.road.map && {
+        ...plan.road.map,
+        detours: plan.road.map.detours.map((detour) => ({ ...detour, name: swap(detour.name) })),
+      },
+    },
+    altRoutes: plan.altRoutes.map((route) => ({ ...route, name: swap(route.name) })),
+    phases: plan.phases.map((phase) => ({ ...phase, name: swap(phase.name) })),
+  };
+}
+
 function run(plan: Plan): Outcome {
   const issues = issuesOf(plan);
   if (issues) return { comparison: null, runMs: 0, issues };
@@ -111,8 +134,16 @@ export function EditorProvider({
   const segment = useSelectedLayoutSegment();
   const step: StepSlug | null = segment && isStep(segment) ? segment : null;
 
+  const t = useT();
+  const language = useLanguage();
   const [name, setNameState] = useState(initialName);
-  const [plan, setPlan] = useState<Plan>(initialPlan);
+  const [planState, setPlan] = useState<Plan>(initialPlan);
+  // The sample shows its names in the page's language.
+  const plan = useMemo(
+    () => (sample ? samplePlan(planState, language) : planState),
+    [sample, planState, language],
+  );
+  const shownName = sample ? sampleName(name, language) : name;
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(
     hasSavedPhoto && siteId ? `/api/sites/${siteId}/photo` : (samplePhoto?.url ?? null),
@@ -128,12 +159,12 @@ export function EditorProvider({
     window.scrollTo({ top: 0 });
   }, [step]);
 
-  const showsResults = step === "results" || step === "video";
+  const showsResults = step === "results" || step === "video" || step === "notice";
   const outcome = useMemo(() => (showsResults ? run(plan) : null), [plan, showsResults]);
 
   const update = (change: (draft: Plan) => void) => {
     setPlan((current) => {
-      const draft = structuredClone(current);
+      const draft = structuredClone(sample ? samplePlan(current, language) : current);
       change(draft);
       return draft;
     });
@@ -159,16 +190,17 @@ export function EditorProvider({
 
   /** Sends the photo to Gemini and pre-fills the road form from what it saw. */
   const readRoad = async (file: File) => {
-    setReading({ busy: true, message: "Reading the road from the photo…" });
+    setReading({ busy: true, message: t("Reading the road from the photo…") });
     try {
       const form = new FormData();
       form.set("photo", file);
+      form.set("language", language);
       const response = await fetch("/api/read-photo", { method: "POST", body: form });
       const body = await response.json();
-      if (!response.ok) throw new Error(body.error ?? `Reading failed (${response.status})`);
+      if (!response.ok) throw new Error(body.error ?? t("Reading failed ({status})", { status: response.status }));
       const road = body.reading as RoadReading;
       if (!road.isRoad) {
-        setReading({ busy: false, message: `Gemini did not see a road here. ${road.notes}`, error: true });
+        setReading({ busy: false, message: `${t("Gemini did not see a road here.")} ${road.notes}`, error: true });
         return;
       }
       // Only what Gemini could see changes the form; a hidden side keeps its value.
@@ -185,18 +217,20 @@ export function EditorProvider({
           phase.closedLanes.ba = Math.min(phase.closedLanes.ba, d.road.lanes.ba - 1);
         }
       });
-      const side = (seen: boolean, lanes: number) => (seen ? `${lanes} lane(s)` : "not visible, kept as it was");
+      const side = (seen: boolean, lanes: number) =>
+        seen ? t("{lanes} lane(s)", { lanes }) : t("not visible, kept as it was");
       setReading({
         busy: false,
-        message:
-          `Read from the photo: away from the camera (A → B) ${side(seenAway, road.lanesAway)}; ` +
-          `toward it (B → A) ${road.oneWay ? "none, one-way road" : side(seenToward, road.lanesToward)}` +
-          `${road.divided ? "; divided" : ""}. ${road.notes} Check the road on the next page.`,
+        message: `${t("Read from the photo: away from the camera (A → B) {away}; toward it (B → A) {toward}{divided}.", {
+          away: side(seenAway, road.lanesAway),
+          toward: road.oneWay ? t("none, one-way road") : side(seenToward, road.lanesToward),
+          divided: road.divided ? t("; divided") : "",
+        })} ${road.notes} ${t("Check the road on the next page.")}`,
       });
     } catch (error) {
       setReading({
         busy: false,
-        message: `${error instanceof Error ? error.message : String(error)} Fill in the road by hand.`,
+        message: `${error instanceof Error ? error.message : String(error)} ${t("Fill in the road by hand.")}`,
         error: true,
       });
     }
@@ -206,7 +240,7 @@ export function EditorProvider({
   const save = async () => {
     const issues = issuesOf(plan);
     if (issues) {
-      setSaveMessage(`Can't save yet: ${issues.length} problem${issues.length > 1 ? "s" : ""}, listed on Results.`);
+      setSaveMessage(t("Can't save yet: {count} problem(s), listed on Results.", { count: issues.length }));
       return;
     }
     setSaving(true);
@@ -214,7 +248,7 @@ export function EditorProvider({
     try {
       if (!siteId) {
         const form = new FormData();
-        form.set("name", sample ? `${name} (copy)` : name);
+        form.set("name", sample ? t("{name} (copy)", { name: shownName }) : name);
         form.set("plan", JSON.stringify(plan));
         if (photoFile) {
           form.set("photo", photoFile);
@@ -244,7 +278,7 @@ export function EditorProvider({
         setPhotoFile(null);
       }
       setDirty(false);
-      setSaveMessage(`Saved at ${new Date().toLocaleTimeString("en-IN")}`);
+      setSaveMessage(t("Saved at {time}", { time: new Date().toLocaleTimeString("en-IN") }));
     } catch (error) {
       setSaveMessage(error instanceof Error ? error.message : String(error));
     } finally {
@@ -263,7 +297,7 @@ export function EditorProvider({
     step,
     sample,
     samplePhoto,
-    name,
+    name: shownName,
     setName,
     plan,
     update,
@@ -280,54 +314,55 @@ export function EditorProvider({
   return (
     <EditorContext.Provider value={editor}>
       <main className="mx-auto flex w-full max-w-5xl flex-col px-5 pb-16 sm:px-8">
-        <header className="sticky top-0 z-10 -mx-5 flex items-center gap-4 border-b border-rule bg-paper/90 px-5 py-3 backdrop-blur sm:-mx-8 sm:px-8">
+        <header className="sticky top-0 z-10 -mx-5 flex print:hidden items-center gap-4 border-b border-rule bg-paper/90 px-5 py-3 backdrop-blur sm:-mx-8 sm:px-8">
           <Link href="/sites" className="font-display text-xl tracking-[-0.01em] no-underline">
             DetourSim
           </Link>
           {/* Phones keep the wordmark, which also leads to all sites. */}
           <nav aria-label="Sites" className="hidden gap-4 text-sm font-medium text-ink-soft sm:flex">
             <Link href="/sites" className="underline-offset-4 hover:text-ink hover:underline">
-              All sites
+              {t("All sites")}
             </Link>
             {siteKey !== "new" && (
               <Link href={stepHref("new", "photo")} className="underline-offset-4 hover:text-ink hover:underline">
-                New site
+                {t("New site")}
               </Link>
             )}
           </nav>
           <span className="ml-auto truncate text-sm text-ink-soft" role="status">
-            {saveMessage || (siteId && dirty ? "Unsaved changes" : "")}
+            {saveMessage || (siteId && dirty ? t("Unsaved changes") : "")}
           </span>
+          <LanguageToggle />
           <button onClick={save} disabled={saving || (!dirty && !sample)} className="btn-pink shrink-0">
             {saving ? (
-              "Saving…"
+              t("Saving…")
             ) : siteId ? (
-              "Save"
+              t("Save")
             ) : sample ? (
               <>
-                <span className="sm:hidden">Save a copy</span>
-                <span className="hidden sm:inline">Save as a new site</span>
+                <span className="sm:hidden">{t("Save a copy")}</span>
+                <span className="hidden sm:inline">{t("Save as a new site")}</span>
               </>
             ) : (
-              "Save site"
+              t("Save site")
             )}
           </button>
         </header>
 
-        <div className="mt-8 flex flex-col gap-2">
+        <div className="mt-8 flex flex-col gap-2 print:hidden">
           <label className="sr-only" htmlFor="site-name">
-            Site name
+            {t("Site name")}
           </label>
           <input
             id="site-name"
-            value={name}
-            placeholder="Name this site"
+            value={shownName}
+            placeholder={t("Name this site")}
             onChange={(event) => setName(event.target.value)}
             className="h-auto! w-full rounded-none! border-0! border-b-2! border-transparent! bg-transparent! px-0! font-display text-[clamp(1.75rem,4.5vw,2.75rem)]! leading-[1.1] tracking-[-0.02em] hover:border-rule! focus-visible:border-metro-pink! focus-visible:outline-none"
           />
           {sample && (
             <p className="max-w-[60ch] text-sm text-ink-soft">
-              A sample site to try things on. Change anything; nothing is kept unless you save it as a new site.
+              {t("A sample site to try things on. Change anything; nothing is kept unless you save it as a new site.")}
             </p>
           )}
         </div>
@@ -344,9 +379,10 @@ export function EditorProvider({
 
 /** The steps as stations on a metro line; each is a link to its page. */
 function StepLine({ siteKey, current }: { siteKey: string; current: StepSlug }) {
+  const t = useT();
   const at = stepIndex(current);
   return (
-    <nav aria-label="Steps" className="mt-6 mb-10">
+    <nav aria-label={t("Steps")} className="mt-6 mb-10 print:hidden">
       <ol className="metro-line">
         {STEPS.map((step, i) => (
           <li key={step.slug} className="metro-stop" data-state={i < at ? "passed" : i === at ? "current" : "ahead"}>
@@ -354,7 +390,7 @@ function StepLine({ siteKey, current }: { siteKey: string; current: StepSlug }) 
               <span className="metro-dot" aria-hidden>
                 {i + 1}
               </span>
-              <span className="metro-label">{step.title}</span>
+              <span className="metro-label">{t(step.title)}</span>
             </Link>
           </li>
         ))}
@@ -364,25 +400,26 @@ function StepLine({ siteKey, current }: { siteKey: string; current: StepSlug }) 
 }
 
 function StepNav({ siteKey, current }: { siteKey: string; current: StepSlug }) {
+  const t = useT();
   const at = stepIndex(current);
   const previous = STEPS[at - 1];
   const next = STEPS[at + 1];
   return (
-    <nav aria-label="Previous and next step" className="mt-12 flex items-center gap-3 border-t border-rule pt-6">
+    <nav aria-label="Previous and next step" className="mt-12 flex items-center gap-3 border-t border-rule pt-6 print:hidden">
       {previous && (
         <Link href={stepHref(siteKey, previous.slug)} scroll={false} className="btn">
-          ← <span className="sm:hidden">Back</span>
-          <span className="hidden sm:inline">{previous.title}</span>
+          ← <span className="sm:hidden">{t("Back")}</span>
+          <span className="hidden sm:inline">{t(previous.title)}</span>
         </Link>
       )}
       {next && (
         <Link href={stepHref(siteKey, next.slug)} scroll={false} className="btn btn-ink btn-lg ml-auto">
           {next.slug === "results" ? (
-            "Simulate a weekday"
+            t("Simulate a weekday")
           ) : (
             <>
-              <span className="sm:hidden">Next</span>
-              <span className="hidden sm:inline">{next.title}</span>
+              <span className="sm:hidden">{t("Next")}</span>
+              <span className="hidden sm:inline">{t(next.title)}</span>
             </>
           )}{" "}
           →

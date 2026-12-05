@@ -52,6 +52,8 @@ export function SiteMap({
   focus,
   className = "h-[420px]",
   label,
+  printable = false,
+  onSnapshot,
 }: {
   layers: MapLayers;
   /** Set to let a click on the map pick a point. */
@@ -62,6 +64,10 @@ export function SiteMap({
   focus?: { at: LatLng; zoom: number };
   className?: string;
   label: string;
+  /** Keep the drawn pixels, so the map shows up when the page is printed. */
+  printable?: boolean;
+  /** With printable: the drawn map as an image, each time it settles. */
+  onSnapshot?: (dataUrl: string) => void;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
@@ -80,8 +86,9 @@ export function SiteMap({
       center: PUNE,
       zoom: 12,
       attributionControl: { compact: true },
+      canvasContextAttributes: { preserveDrawingBuffer: printable },
     });
-    instance.addControl(new NavigationControl({ showCompass: false }), "top-right");
+    instance.addControl(new NavigationControl({ showCompass: false }), "bottom-right");
     instance.on("load", () => {
       for (const id of ["routes", "zone", "queues", "ends"]) {
         instance.addSource(id, { type: "geojson", data: collection([]) });
@@ -137,7 +144,8 @@ export function SiteMap({
       instance.remove();
       map.current = null;
     };
-  }, []);
+    // One map per mount: printable only matters as it is made.
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const instance = map.current;
@@ -176,6 +184,7 @@ export function SiteMap({
     if (!instance || !ready || !fit || fit.length === 0) return;
     const bounds = new LngLatBounds();
     for (const [lat, lng] of fit) bounds.extend([lng, lat]);
+    instance.resize();
     instance.fitBounds(bounds, { padding: 48, maxZoom: 16, duration: 0 });
     // fitKey stands for fit: refit only when the points change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -186,6 +195,26 @@ export function SiteMap({
     if (!instance || !ready || !focus) return;
     instance.flyTo({ center: [focus.at[1], focus.at[0]], zoom: focus.zoom, duration: 800 });
   }, [focus, ready]);
+
+  const snapshot = useRef(onSnapshot);
+  useEffect(() => {
+    snapshot.current = onSnapshot;
+  }, [onSnapshot]);
+  useEffect(() => {
+    const instance = map.current;
+    if (!instance || !ready || !printable) return;
+    // Not while printing: the live map is hidden then and redraws at no size.
+    const take = () => {
+      if (window.matchMedia("print").matches || !container.current?.offsetWidth) return;
+      snapshot.current?.(instance.getCanvas().toDataURL("image/png"));
+    };
+    instance.on("idle", take);
+    // It may have settled already: draw once more so the picture is taken.
+    instance.triggerRepaint();
+    return () => {
+      instance.off("idle", take);
+    };
+  }, [ready, printable]);
 
   return (
     <div

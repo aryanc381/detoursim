@@ -4,6 +4,7 @@ import { fail, isUuid } from "@/lib/api";
 import { db } from "@/lib/db/client";
 import { renders, sites } from "@/lib/db/schema";
 import { renderClip } from "@/lib/gemini/render";
+import { ensureSampleSite } from "@/lib/sample-site";
 
 /** A render still "rendering" after this long is taken to have died. */
 const STALE_MS = 6 * 60 * 1000;
@@ -16,7 +17,9 @@ const STALE_MS = 6 * 60 * 1000;
  * exists. Otherwise the call waits for Omni (about 20–90 s).
  */
 export async function POST(request: Request, ctx: RouteContext<"/api/sites/[id]/render">) {
-  const { id } = await ctx.params;
+  const { id: key } = await ctx.params;
+  // "sample": the unsaved sample, whose clips live on a hidden site of its own.
+  const id = key === "sample" ? await ensureSampleSite() : key;
   if (!isUuid(id)) return fail(404, "No such site");
   const body = (await request.json().catch(() => null)) as {
     phaseId?: unknown;

@@ -1,11 +1,12 @@
 import "server-only";
 import { z } from "zod";
+import { LANGUAGES, type Language } from "@/lib/i18n/languages";
 import { SuggestionSchema, type Suggestion } from "@/lib/suggest";
 import { geminiClient, TEXT_MODEL } from "./client";
 
 const AnswerSchema = z.object({ suggestions: z.array(SuggestionSchema).max(6) });
 
-const PROMPT = (digestJson: string) => `
+const PROMPT = (digestJson: string, language: string) => `
 You are a traffic engineer planning road work in Pune, India, to IRC:SP:55.
 Below is a work-zone plan and how a seeded simulation of one weekday scored
 each construction phase (extra commuter-hours are the score to lower).
@@ -26,14 +27,17 @@ route ids exactly as in the plan's changes, but in titles and reasons name
 phases and routes by their names, never their ids, and say "towards
 <road.toName>" or "towards <road.fromName>" instead of "ab" or "ba".
 Do not suggest what the plan already does.
+Write every title and reason in ${language}; keep the JSON keys, ids and
+enum values in English, and numbers in 0-9 digits.
 
 ${digestJson}`;
 
 /** Gemini's suggestions for a plan and its results; measured by the caller. */
-export async function suggestChanges(digest: unknown): Promise<Suggestion[]> {
+export async function suggestChanges(digest: unknown, language: Language = "en"): Promise<Suggestion[]> {
+  const written = LANGUAGES.find(({ code }) => code === language)!.gemini;
   const response = await geminiClient().models.generateContent({
     model: TEXT_MODEL,
-    contents: [{ role: "user", parts: [{ text: PROMPT(JSON.stringify(digest)) }] }],
+    contents: [{ role: "user", parts: [{ text: PROMPT(JSON.stringify(digest), written) }] }],
     config: {
       responseMimeType: "application/json",
       responseJsonSchema: z.toJSONSchema(AnswerSchema),

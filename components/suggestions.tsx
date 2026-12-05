@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useEditor } from "@/components/editor/editor";
+import { useLanguage, useT } from "@/lib/i18n/client";
 import type { Plan } from "@/lib/plan";
 import { type Measured, type Suggestion, applyChanges, measure, totalHours } from "@/lib/suggest";
 import { compare } from "@/lib/sim/simulate";
@@ -15,6 +16,8 @@ const hoursText = (n: number) => Math.round(n).toLocaleString("en-IN");
  */
 export function Suggestions() {
   const { plan, update } = useEditor();
+  const t = useT();
+  const language = useLanguage();
   const [measured, setMeasured] = useState<Measured[] | null>(null);
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState(false);
@@ -25,12 +28,12 @@ export function Suggestions() {
 
   const ask = async () => {
     setBusy(true);
-    setMessage({ text: "Gemini is reading the plan and its results…" });
+    setMessage({ text: t("Gemini is reading the plan and its results…") });
     try {
       const response = await fetch("/api/suggest", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ plan }),
+        body: JSON.stringify({ plan, language }),
       });
       const body = (await response.json()) as { suggestions?: Suggestion[]; error?: string };
       if (!response.ok || !body.suggestions) throw new Error(body.error ?? `HTTP ${response.status}`);
@@ -62,7 +65,12 @@ export function Suggestions() {
     update((draft) => void Object.assign(draft, structuredClone(next)));
     setMeasured(null);
     setPicked(new Set());
-    setMessage({ text: `Applied. Extra commuter-hours went from ${hoursText(now)} to ${hoursText(together.hours)} a day.` });
+    setMessage({
+      text: t("Applied. Extra commuter-hours went from {from} to {to} a day.", {
+        from: hoursText(now),
+        to: hoursText(together.hours),
+      }),
+    });
   };
 
   const undo = () => {
@@ -70,7 +78,7 @@ export function Suggestions() {
     if (!last) return;
     update((draft) => void Object.assign(draft, structuredClone(last.plan)));
     setVersions((v) => v.slice(0, -1));
-    setMessage({ text: `Undone: ${last.label}.` });
+    setMessage({ text: t("Undone: {label}.", { label: last.label }) });
   };
 
   return (
@@ -78,15 +86,14 @@ export function Suggestions() {
       <div className="flex flex-wrap items-end gap-4">
         <div>
           <h2 id="suggest-title" className="font-display text-[1.75rem] leading-tight">
-            Suggestions
+            {t("Suggestions")}
           </h2>
           <p className="mt-1 max-w-[62ch] text-sm text-ink-soft">
-            Gemini proposes changes to the plan; each one is simulated before you see it. Pick some, try them
-            together, and apply the ones that help.
+            {t("Gemini proposes changes to the plan; each one is simulated before you see it. Pick some, try them together, and apply the ones that help.")}
           </p>
         </div>
         <button type="button" className="btn-ink ml-auto" onClick={ask} disabled={busy}>
-          {busy ? "Asking Gemini…" : measured ? "Ask again" : "Suggest changes"}
+          {busy ? t("Asking Gemini…") : measured ? t("Ask again") : t("Suggest changes")}
         </button>
       </div>
 
@@ -111,7 +118,7 @@ export function Suggestions() {
               >
                 <input
                   type="checkbox"
-                  aria-label={`Pick: ${m.suggestion.title}`}
+                  aria-label={t("Pick: {title}", { title: m.suggestion.title })}
                   className="mt-1 size-4"
                   checked={picked.has(i)}
                   disabled={m.hours === undefined}
@@ -130,7 +137,7 @@ export function Suggestions() {
                 </div>
                 <div className="w-44 shrink-0 text-right">
                   {m.hours === undefined ? (
-                    <p className="text-sm text-danger">Could not be tried: {m.error}</p>
+                    <p className="text-sm text-danger">{t("Could not be tried: {error}", { error: m.error })}</p>
                   ) : (
                     <>
                       <p className={`text-2xl font-semibold tabular-nums ${helps ? "text-line-blue" : "text-ink-soft"}`}>
@@ -138,7 +145,7 @@ export function Suggestions() {
                         {hoursText(Math.abs(delta!))}
                       </p>
                       <p className="text-xs text-ink-soft">
-                        {helps ? "extra commuter-hours a day" : "no better: leave it"}
+                        {helps ? t("extra commuter-hours a day") : t("no better: leave it")}
                       </p>
                     </>
                   )}
@@ -152,39 +159,39 @@ export function Suggestions() {
       {together && (
         <div className="flex flex-wrap items-center gap-4 rounded-[22px] border border-ink bg-ink p-4 text-paper shadow-[4px_4px_0_0_var(--metro-pink)]">
           {"error" in together && together.error ? (
-            <p className="text-sm">These do not work together: {together.error}</p>
+            <p className="text-sm">{t("These do not work together: {error}", { error: together.error })}</p>
           ) : (
             <p className="tabular-nums">
-              {picked.size} picked, together: extra commuter-hours{" "}
+              {t("{count} picked, together: extra commuter-hours", { count: picked.size })}{" "}
               <span className="font-semibold">{hoursText(now)}</span> →{" "}
-              <span className="text-xl font-semibold text-metro-pink">{hoursText(together.hours!)}</span> a day
+              <span className="text-xl font-semibold text-metro-pink">{hoursText(together.hours!)}</span> {t("a day")}
             </p>
           )}
           <button type="button" className="btn-pink ml-auto" onClick={apply} disabled={"error" in together && Boolean(together.error)}>
-            Apply to the plan
+            {t("Apply to the plan")}
           </button>
         </div>
       )}
 
       {versions.length > 0 && (
         <div className="flex flex-col gap-2">
-          <h3 className="text-sm font-semibold">Versions</h3>
+          <h3 className="text-sm font-semibold">{t("Versions")}</h3>
           <ol className="flex flex-col gap-1 text-sm">
             {versions.map((v, i) => (
               <li key={i} className="flex gap-3 tabular-nums text-ink-soft">
                 <span>{i + 1}.</span>
-                <span>{i === 0 ? "As planned" : versions[i - 1].label}</span>
-                <span className="ml-auto">{hoursText(v.hours)} h</span>
+                <span>{i === 0 ? t("As planned") : versions[i - 1].label}</span>
+                <span className="ml-auto">{t("{n} h", { n: hoursText(v.hours) })}</span>
               </li>
             ))}
             <li className="flex gap-3 font-semibold tabular-nums">
               <span>{versions.length + 1}.</span>
-              <span>Now: {versions[versions.length - 1].label}</span>
-              <span className="ml-auto">{hoursText(now)} h</span>
+              <span>{t("Now: {label}", { label: versions[versions.length - 1].label })}</span>
+              <span className="ml-auto">{t("{n} h", { n: hoursText(now) })}</span>
             </li>
           </ol>
           <button type="button" className="btn-quiet w-fit" onClick={undo}>
-            Undo the last change
+            {t("Undo the last change")}
           </button>
         </div>
       )}

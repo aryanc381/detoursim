@@ -1,9 +1,10 @@
-import { desc } from "drizzle-orm";
+import { desc, ne } from "drizzle-orm";
 import Link from "next/link";
 import { Suspense } from "react";
 import { db } from "@/lib/db/client";
+import { LanguageToggle, T } from "@/lib/i18n/client";
 import { sites } from "@/lib/db/schema";
-import { SAMPLE_NAME } from "@/lib/sample";
+import { SAMPLE_NAME, SAMPLE_SITE_ID } from "@/lib/sample";
 import { stepHref } from "@/lib/steps";
 
 /** Every site, to open one or start another. */
@@ -12,18 +13,30 @@ export default function SitesPage() {
     <main className="mx-auto flex w-full max-w-5xl flex-col px-5 pb-16 sm:px-8">
       <header className="-mx-5 flex items-center gap-4 border-b border-rule px-5 py-3 sm:-mx-8 sm:px-8">
         <span className="font-display text-xl tracking-[-0.01em]">DetourSim</span>
+        {/* Walking a site with Genie 4 is switched off for now; the /walk page still exists.
         <Link href="/walk" className="ml-auto text-sm font-semibold underline-offset-4 hover:underline">
-          Walk a site
+          <T>Walk a site</T>
         </Link>
+        */}
+        <div className="ml-auto" />
+        <LanguageToggle />
         <Link href={stepHref("new", "photo")} className="btn btn-pink">
-          New site
+          <T>New site</T>
         </Link>
       </header>
 
-      <h1 className="mt-10 font-display text-[2rem] leading-tight tracking-[-0.01em]">Sites</h1>
+      <h1 className="mt-10 font-display text-[2rem] leading-tight tracking-[-0.01em]">
+        <T>Sites</T>
+      </h1>
       <ul className="mt-4 flex flex-col border-t border-rule">
-        <SiteRow href={stepHref("sample", "photo")} name={SAMPLE_NAME} detail="Sample, not saved" />
-        <Suspense fallback={<li className="py-4 text-sm text-ink-soft">Loading saved sites…</li>}>
+        <SiteRow href={stepHref("sample", "photo")} name={<T>{SAMPLE_NAME}</T>} detail={<T>Sample, not saved</T>} />
+        <Suspense
+          fallback={
+            <li className="py-4 text-sm text-ink-soft">
+              <T>Loading saved sites…</T>
+            </li>
+          }
+        >
           <SavedSites />
         </Suspense>
       </ul>
@@ -31,7 +44,7 @@ export default function SitesPage() {
   );
 }
 
-function SiteRow({ href, name, detail }: { href: string; name: string; detail: string }) {
+function SiteRow({ href, name, detail }: { href: string; name: React.ReactNode; detail: React.ReactNode }) {
   return (
     <li className="border-b border-rule">
       <Link
@@ -49,16 +62,25 @@ async function SavedSites() {
   const rows = await db
     .select({ id: sites.id, name: sites.name, updatedAt: sites.updatedAt })
     .from(sites)
+    .where(ne(sites.id, SAMPLE_SITE_ID))
     .orderBy(desc(sites.updatedAt))
     .catch(() => null);
-  if (!rows) return <li className="py-4 text-sm text-danger">Could not reach the database. The sample still works.</li>;
-  if (rows.length === 0) return <li className="py-4 text-sm text-ink-soft">No saved sites yet.</li>;
+  if (!rows) return <li className="py-4 text-sm text-danger">
+        <T>Could not reach the database. The sample still works.</T>
+      </li>;
+  if (rows.length === 0) return <li className="py-4 text-sm text-ink-soft">
+        <T>No saved sites yet.</T>
+      </li>;
   return rows.map((site) => (
     <SiteRow
       key={site.id}
       href={stepHref(site.id, "photo")}
       name={site.name}
-      detail={`Updated ${site.updatedAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })}`}
+      detail={
+        <T values={{ when: site.updatedAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" }) }}>
+          {"Updated {when}"}
+        </T>
+      }
     />
   ));
 }
