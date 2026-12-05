@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useT } from "@/lib/i18n/client";
 
 type Status = "none" | "rendering" | "ready" | "failed";
 
@@ -23,6 +24,7 @@ export function RenderPanel({
   const [state, setState] = useState<{ status: Status; renderId?: string; message?: string }>({
     status: "none",
   });
+  const t = useT();
   const [busy, setBusy] = useState(false);
 
   // Look for a clip already made from this prompt.
@@ -49,7 +51,7 @@ export function RenderPanel({
   const render = async () => {
     if (!siteId) return;
     setBusy(true);
-    setState({ status: "rendering", message: "Generating the video… this takes about a minute." });
+    setState({ status: "rendering", message: t("Generating the video… this takes about a minute.") });
     try {
       const response = await fetch(`/api/sites/${siteId}/render`, {
         method: "POST",
@@ -57,11 +59,11 @@ export function RenderPanel({
         body: JSON.stringify({ phaseId, prompt }),
       });
       const body = await response.json();
-      if (!response.ok) throw new Error(body.error ?? `Render failed (${response.status})`);
+      if (!response.ok) throw new Error(body.error ?? t("Render failed ({status})", { status: response.status }));
       setState({
         status: body.status,
         renderId: body.renderId ?? undefined,
-        message: body.status === "rendering" ? "Already being generated; check back in a minute." : undefined,
+        message: body.status === "rendering" ? t("Already being generated; check back in a minute.") : undefined,
       });
     } catch (error) {
       setState({ status: "failed", message: error instanceof Error ? error.message : String(error) });
@@ -71,9 +73,9 @@ export function RenderPanel({
   };
 
   const blocked = !siteId
-    ? "Save this as a site (with its photo) to generate a video of it."
+    ? t("Save this as a site (with its photo) to generate a video of it.")
     : unsaved
-      ? "Save your changes first: the video is made from the saved photo."
+      ? t("Save your changes first: the video is made from the saved photo.")
       : null;
 
   return (
@@ -92,7 +94,7 @@ export function RenderPanel({
       ) : (
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <button className="btn-ink" onClick={render} disabled={Boolean(blocked) || busy || state.status === "rendering"}>
-            {busy ? "Generating…" : "Generate video of this phase (about $0.56)"}
+            {busy ? t("Generating…") : t("Generate video of this phase (about $0.56)")}
           </button>
           <span className={state.status === "failed" ? "text-danger" : "text-ink-soft"}>
             {blocked ?? state.message ?? ""}
@@ -100,7 +102,7 @@ export function RenderPanel({
         </div>
       )}
       <details className="text-xs text-ink-soft">
-        <summary className="w-fit cursor-pointer">The video prompt, written from the simulation</summary>
+        <summary className="w-fit cursor-pointer">{t("The video prompt, written from the simulation")}</summary>
         <pre className="mt-2 max-w-3xl rounded-xl border border-rule bg-card p-3 whitespace-pre-wrap">{prompt}</pre>
       </details>
     </div>

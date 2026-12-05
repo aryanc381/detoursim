@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Walk } from "@/components/walk/walk";
+import { LanguageToggle, T } from "@/lib/i18n/client";
 
 export default function WalkPage() {
   return (
@@ -9,16 +10,18 @@ export default function WalkPage() {
           DetourSim
         </Link>
         <Link href="/sites" className="ml-auto text-sm font-semibold underline-offset-4 hover:underline">
-          Sites
+          <T>Sites</T>
         </Link>
+        <LanguageToggle />
       </header>
       <div className="mt-10 mb-10">
         <h1 className="font-display text-[clamp(2.25rem,6vw,4rem)] leading-[1.05] tracking-[-0.025em]">
-          Walk the site
+          <T>Walk the site</T>
         </h1>
         <p className="mt-3 max-w-[58ch] text-ink-soft">
-          Turn photos of a place into a world you can walk through with Genie 4. Move with W A S D, look around with
-          the arrow keys, and change the scene as you go.
+          <T>
+            Turn photos of a place into a world you can walk through with Genie 4. Move with W A S D, look around with the arrow keys, and change the scene as you go.
+          </T>
         </p>
       </div>
       <Walk />

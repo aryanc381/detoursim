@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n/client";
 import { ALL_DAY, type WorkHours } from "@/lib/plan";
 
 /** The form controls the editor repeats. Their look comes from globals.css. */
@@ -69,6 +70,7 @@ export function HoursField({
   value: WorkHours;
   onChange: (value: WorkHours) => void;
 }) {
+  const t = useT();
   const allDay = value.start === 0 && value.end === 24;
   return (
     <div className="flex flex-col gap-1">
@@ -80,12 +82,12 @@ export function HoursField({
             checked={allDay}
             onChange={(event) => onChange(event.target.checked ? ALL_DAY : { start: 8, end: 20 })}
           />
-          All day
+          {t("All day")}
         </label>
         {!allDay && (
           <>
             <select
-              aria-label={`${label} from`}
+              aria-label={t("{label} from", { label })}
               value={value.start}
               onChange={(event) => onChange({ ...value, start: Number(event.target.value) })}
             >
@@ -95,9 +97,9 @@ export function HoursField({
                 </option>
               ))}
             </select>
-            <span className="text-ink-soft">to</span>
+            <span className="text-ink-soft">{t("to")}</span>
             <select
-              aria-label={`${label} until`}
+              aria-label={t("{label} until", { label })}
               value={value.end}
               onChange={(event) => onChange({ ...value, end: Number(event.target.value) })}
             >

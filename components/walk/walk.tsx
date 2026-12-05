@@ -2,6 +2,7 @@
 
 import { GoogleGenAI, InteractionWebRTCTransport } from "@google/genai";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useT } from "@/lib/i18n/client";
 
 /**
  * Walk a place with Genie 4: photos in, a world out that you move through
@@ -125,6 +126,7 @@ function Key({
 }
 
 export function Walk() {
+  const t = useT();
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [startId, setStartId] = useState<string | null>(null);
   const [description, setDescription] = useState("");
@@ -161,14 +163,16 @@ export function Walk() {
   const describe = async () => {
     if (!start) return;
     setDescribing(true);
-    setMessage({ text: `Gemini is reading ${photos.length === 1 ? "the photo" : `all ${photos.length} photos`}…` });
+    setMessage({
+      text: photos.length === 1 ? t("Gemini is reading the photo…") : t("Gemini is reading all {count} photos…", { count: photos.length }),
+    });
     try {
       const form = new FormData();
       for (const photo of photos) form.append("photo", await shrink(photo), photo.file.name.replace(/\.\w+$/, ".jpg"));
       form.set("start", String(photos.indexOf(start)));
       const response = await fetch("/api/walk/describe", { method: "POST", body: form });
       const body = await response.json();
-      if (!response.ok) throw new Error(body.error ?? `Describing failed (${response.status})`);
+      if (!response.ok) throw new Error(body.error ?? t("Describing failed ({status})", { status: response.status }));
       setDescription(body.description);
       setMessage(null);
     } catch (error) {
@@ -215,11 +219,11 @@ export function Walk() {
   const begin = async () => {
     if (!start || !video.current) return;
     setPhase("connecting");
-    setMessage({ text: "Starting Genie… the first frame takes about 5–10 seconds." });
+    setMessage({ text: t("Starting Genie… the first frame takes about 5–10 seconds.") });
     try {
       const [response, seed] = await Promise.all([fetch("/api/walk/session", { method: "POST" }), seedImage(start)]);
       const session = await response.json();
-      if (!response.ok) throw new Error(session.error ?? `Genie could not start (${response.status})`);
+      if (!response.ok) throw new Error(session.error ?? t("Genie could not start ({status})", { status: response.status }));
 
       const ai = new GoogleGenAI({ apiKey: session.token, httpOptions: { apiVersion: "v1beta" } });
       const transport = new InteractionWebRTCTransport({ videoElement: video.current });
@@ -241,7 +245,7 @@ export function Walk() {
         }
         if (event.event_type === "error") throw new Error(event.error?.message ?? "Genie reported an error");
       }
-      setMessage({ text: "The walk has ended. Start walking to go again from the start photo." });
+      setMessage({ text: t("The walk has ended. Start walking to go again from the start photo.") });
     } catch (error) {
       setMessage({ text: error instanceof Error ? error.message : String(error), error: true });
       await connection.current?.cancel().catch(() => undefined);
@@ -302,11 +306,10 @@ export function Walk() {
       <section aria-labelledby="walk-photos" className="flex flex-col gap-4">
         <div>
           <h2 id="walk-photos" className="font-display text-[1.75rem] leading-tight">
-            Photos of the place
+            {t("Photos of the place")}
           </h2>
           <p className="mt-1 max-w-[62ch] text-sm text-ink-soft">
-            Up to six, from different spots and angles. The walk starts from the one marked as the start; Gemini
-            reads the rest so what they show is there when you turn.
+            {t("Up to six, from different spots and angles. The walk starts from the one marked as the start; Gemini reads the rest so what they show is there when you turn.")}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -314,7 +317,7 @@ export function Walk() {
             type="file"
             multiple
             accept="image/jpeg,image/png,image/webp"
-            aria-label="Add photos"
+            aria-label={t("Add photos")}
             disabled={busy || photos.length >= 6}
             onChange={(event) => {
               if (event.target.files) addFiles(event.target.files);
@@ -323,7 +326,7 @@ export function Walk() {
           />
           {photos.length === 0 && (
             <button type="button" className="btn-quiet" onClick={useSample}>
-              Use the Ganeshkhind Road sample photo
+              {t("Use the Ganeshkhind Road sample photo")}
             </button>
           )}
         </div>
@@ -337,10 +340,10 @@ export function Walk() {
                   className={`relative overflow-hidden rounded-2xl border bg-card ${isStart ? "border-ink shadow-hard" : "border-rule"}`}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element -- a local object URL */}
-                  <img src={photo.url} alt={`Photo ${i + 1}`} className="aspect-video w-full object-cover" />
+                  <img src={photo.url} alt={t("Photo {n}", { n: i + 1 })} className="aspect-video w-full object-cover" />
                   <div className="flex items-center gap-2 p-2">
                     {isStart ? (
-                      <span className="rounded-full bg-metro-pink px-2.5 py-1 text-xs font-semibold">Walk starts here</span>
+                      <span className="rounded-full bg-metro-pink px-2.5 py-1 text-xs font-semibold">{t("Walk starts here")}</span>
                     ) : (
                       <button
                         type="button"
@@ -351,7 +354,7 @@ export function Walk() {
                           setDescription("");
                         }}
                       >
-                        Start here
+                        {t("Start here")}
                       </button>
                     )}
                     <button
@@ -365,7 +368,7 @@ export function Walk() {
                         setDescription("");
                       }}
                     >
-                      Remove
+                      {t("Remove")}
                     </button>
                   </div>
                 </li>
@@ -378,22 +381,22 @@ export function Walk() {
       {photos.length > 0 && (
         <section aria-labelledby="walk-scene" className="flex flex-col gap-3">
           <h2 id="walk-scene" className="font-display text-[1.75rem] leading-tight">
-            What is around
+            {t("What is around")}
           </h2>
           <p className="max-w-[62ch] text-sm text-ink-soft">
-            Genie builds the world from the start photo and this description. Edit it to add what the photos miss.
+            {t("Genie builds the world from the start photo and this description. Edit it to add what the photos miss.")}
           </p>
           <textarea
             value={description}
             onChange={(event) => setDescription(event.target.value)}
             disabled={busy}
             rows={6}
-            placeholder="Let Gemini describe the place from the photos, or write it yourself."
+            placeholder={t("Let Gemini describe the place from the photos, or write it yourself.")}
             className="max-w-3xl rounded-xl border border-rule bg-card p-3 text-sm leading-relaxed"
           />
           <div className="flex flex-wrap items-center gap-3">
             <button type="button" onClick={describe} disabled={busy || describing}>
-              {describing ? "Describing…" : description ? "Describe again" : "Describe the place"}
+              {describing ? t("Describing…") : description ? t("Describe again") : t("Describe the place")}
             </button>
           </div>
         </section>
@@ -402,25 +405,25 @@ export function Walk() {
       <section aria-labelledby="walk-go" className="flex flex-col gap-4">
         <div className="flex flex-wrap items-end gap-4">
           <h2 id="walk-go" className="font-display text-[1.75rem] leading-tight">
-            Walk it
+            {t("Walk it")}
           </h2>
           <label className="ml-auto flex items-center gap-2 text-sm">
-            <span className="text-ink-soft">Length</span>
+            <span className="text-ink-soft">{t("Length")}</span>
             <select value={seconds} disabled={busy} onChange={(event) => setSeconds(Number(event.target.value))}>
               {LENGTHS.map((s) => (
                 <option key={s} value={s}>
-                  {s < 60 ? `${s} seconds` : `${s / 60} minute${s > 60 ? "s" : ""}`} (about ${(s * DOLLARS_PER_SECOND).toFixed(0)})
+                  {s < 60 ? t("{n} seconds", { n: s }) : t("{n} minute(s)", { n: s / 60 })} ({t("about ${dollars}", { dollars: (s * DOLLARS_PER_SECOND).toFixed(0) })})
                 </option>
               ))}
             </select>
           </label>
           {phase === "live" || phase === "ending" ? (
             <button type="button" className="btn-ink" onClick={end} disabled={phase === "ending"}>
-              {phase === "ending" ? "Ending…" : "End walk"}
+              {phase === "ending" ? t("Ending…") : t("End walk")}
             </button>
           ) : (
             <button type="button" className="btn-pink" onClick={begin} disabled={!start || phase === "connecting"}>
-              {phase === "connecting" ? "Starting…" : "Start walking"}
+              {phase === "connecting" ? t("Starting…") : t("Start walking")}
             </button>
           )}
         </div>
@@ -439,11 +442,11 @@ export function Walk() {
           {phase !== "live" && phase !== "ending" && (
             <div className="absolute inset-0 grid place-items-center p-6 text-center text-paper/80">
               {start && phase !== "connecting" ? (
-                <p className="max-w-[40ch] text-sm">Start walking to step into the start photo.</p>
+                <p className="max-w-[40ch] text-sm">{t("Start walking to step into the start photo.")}</p>
               ) : phase === "connecting" ? (
-                <p className="text-sm">Building the world…</p>
+                <p className="text-sm">{t("Building the world…")}</p>
               ) : (
-                <p className="max-w-[40ch] text-sm">Add a photo of the place to walk it.</p>
+                <p className="max-w-[40ch] text-sm">{t("Add a photo of the place to walk it.")}</p>
               )}
             </div>
           )}
@@ -455,23 +458,23 @@ export function Walk() {
         </div>
 
         <div className="flex flex-wrap items-start gap-8">
-          <div className="flex flex-col items-center gap-1.5" aria-label="Move">
+          <div className="flex flex-col items-center gap-1.5" aria-label={t("Move")}>
             <Key k="key_w" label="W" held={held.has("key_w")} live={phase === "live"} press={press} />
             <div className="flex gap-1.5">
               <Key k="key_a" label="A" held={held.has("key_a")} live={phase === "live"} press={press} />
               <Key k="key_s" label="S" held={held.has("key_s")} live={phase === "live"} press={press} />
               <Key k="key_d" label="D" held={held.has("key_d")} live={phase === "live"} press={press} />
             </div>
-            <span className="text-xs text-ink-soft">Move</span>
+            <span className="text-xs text-ink-soft">{t("Move")}</span>
           </div>
-          <div className="flex flex-col items-center gap-1.5" aria-label="Look">
-            <Key k="arrow_up" label="Look up" held={held.has("arrow_up")} live={phase === "live"} press={press} />
+          <div className="flex flex-col items-center gap-1.5" aria-label={t("Look around")}>
+            <Key k="arrow_up" label={t("Look up")} held={held.has("arrow_up")} live={phase === "live"} press={press} />
             <div className="flex gap-1.5">
-              <Key k="arrow_left" label="Look left" held={held.has("arrow_left")} live={phase === "live"} press={press} />
-              <Key k="arrow_down" label="Look down" held={held.has("arrow_down")} live={phase === "live"} press={press} />
-              <Key k="arrow_right" label="Look right" held={held.has("arrow_right")} live={phase === "live"} press={press} />
+              <Key k="arrow_left" label={t("Look left")} held={held.has("arrow_left")} live={phase === "live"} press={press} />
+              <Key k="arrow_down" label={t("Look down")} held={held.has("arrow_down")} live={phase === "live"} press={press} />
+              <Key k="arrow_right" label={t("Look right")} held={held.has("arrow_right")} live={phase === "live"} press={press} />
             </div>
-            <span className="text-xs text-ink-soft">Look around</span>
+            <span className="text-xs text-ink-soft">{t("Look around")}</span>
           </div>
 
           <form
@@ -484,19 +487,19 @@ export function Walk() {
             }}
           >
             <label className="text-[13px] font-medium text-ink-soft" htmlFor="walk-change">
-              Change the scene while you walk
+              {t("Change the scene while you walk")}
             </label>
             <div className="flex gap-2">
               <input
                 id="walk-change"
                 className="flex-1"
                 value={change}
-                placeholder="Close the left lane with barricades"
+                placeholder={t("Close the left lane with barricades")}
                 onChange={(event) => setChange(event.target.value)}
                 disabled={phase !== "live"}
               />
               <button type="submit" disabled={phase !== "live" || !change.trim()}>
-                Send
+                {t("Send")}
               </button>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -508,15 +511,14 @@ export function Walk() {
                   disabled={phase !== "live"}
                   onClick={() => void send({ event_type: "input", content: [{ type: "text", text }] })}
                 >
-                  {label}
+                  {t(label)}
                 </button>
               ))}
             </div>
           </form>
         </div>
         <p className="max-w-[70ch] text-xs text-ink-soft">
-          Genie 4 imagines the world as you move: places the photos do not show are invented, and it is most
-          consistent in the first minute. Sessions stop at two minutes and cost about $0.10 a second.
+          {t("Genie 4 imagines the world as you move: places the photos do not show are invented, and it is most consistent in the first minute. Sessions stop at two minutes and cost about $0.10 a second.")}
         </p>
       </section>
     </div>

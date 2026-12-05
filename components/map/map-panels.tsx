@@ -3,6 +3,7 @@
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { useEditor } from "@/components/editor/editor";
 import { SiteMap } from "@/components/map/site-map";
+import { useT } from "@/lib/i18n/client";
 import { type LatLng, pathLength, slicePath } from "@/lib/geo/geometry";
 import {
   DIRECTIONS,
@@ -71,6 +72,7 @@ export function Stage({
   bottom?: ReactNode;
 }) {
   const { photoUrl } = useEditor();
+  const t = useT();
   const [view, setView] = useState<"map" | "photo">("map");
   const [full, setFull] = useState(false);
 
@@ -97,10 +99,10 @@ export function Stage({
           map
         ) : photoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- the site's own photo
-          <img src={photoUrl} alt="The site" className="size-full object-cover" />
+          <img src={photoUrl} alt={t("The site")} className="size-full object-cover" />
         ) : (
           <div className="grid size-full place-items-center text-sm text-paper/70">
-            No photo of this site yet: add one on the photo step.
+            {t("No photo of this site yet: add one on the photo step.")}
           </div>
         )}
       </div>
@@ -109,7 +111,7 @@ export function Stage({
         <div className="flex items-center gap-2">
           <div
             role="group"
-            aria-label="Show"
+            aria-label={t("Show")}
             className="pointer-events-auto flex rounded-full border border-ink bg-card p-1 shadow-hard-sm"
           >
             {(["photo", "map"] as const).map((option) => (
@@ -120,7 +122,7 @@ export function Stage({
                 onClick={() => setView(option)}
                 className={pill(view === option)}
               >
-                {option === "photo" ? "Photo" : "Map"}
+                {option === "photo" ? t("Photo") : t("Map")}
               </button>
             ))}
           </div>
@@ -130,7 +132,7 @@ export function Stage({
             className="btn-quiet pointer-events-auto bg-card! shadow-hard-sm"
             title={full ? "Esc" : undefined}
           >
-            {full ? "Exit full screen" : "Full screen"}
+            {full ? t("Exit full screen") : t("Full screen")}
           </button>
         </div>
         {topRight && view === "map" && <div className="flex w-[min(26rem,100%)] flex-col gap-2">{topRight}</div>}
@@ -160,6 +162,7 @@ const mapFill = "h-full rounded-none! border-0! shadow-none!";
  */
 export function MapPicker({ panel }: { panel?: ReactNode }) {
   const { plan, update } = useEditor();
+  const t = useT();
   const saved = plan.road.map;
   const [query, setQuery] = useState("");
   const [places, setPlaces] = useState<Place[]>([]);
@@ -176,7 +179,7 @@ export function MapPicker({ panel }: { panel?: ReactNode }) {
 
   const search = async () => {
     if (query.trim().length < 3) return;
-    setMessage({ text: "Searching OpenStreetMap…" });
+    setMessage({ text: t("Searching OpenStreetMap…") });
     try {
       const response = await fetch(
         `/api/geo/search?q=${encodeURIComponent(query.trim())}`,
@@ -188,7 +191,7 @@ export function MapPicker({ panel }: { panel?: ReactNode }) {
         body.places.length
           ? null
           : {
-              text: "Nothing found. Try another name, or zoom the map yourself.",
+              text: t("Nothing found. Try another name, or zoom the map yourself."),
             },
       );
       if (body.places[0]) setFocus({ at: body.places[0].at, zoom: 16 });
@@ -202,7 +205,7 @@ export function MapPicker({ panel }: { panel?: ReactNode }) {
 
   const readSite = async (from: LatLng, to: LatLng) => {
     setBusy(true);
-    setMessage({ text: "Reading the road and finding detours…" });
+    setMessage({ text: t("Reading the road and finding detours…") });
     try {
       const response = await fetch("/api/geo/site", {
         method: "POST",
@@ -236,11 +239,24 @@ export function MapPicker({ panel }: { panel?: ReactNode }) {
       setB(site.map.b);
       const r = site.road;
       setMessage({
-        text:
-          `From OpenStreetMap: ${r.name || "an unnamed road"}, ${r.lengthKm} km from ${r.fromName || "A"} to ${r.toName || "B"}, ` +
-          `${r.lanes ? `${r.lanes.ab} lanes towards B and ${r.lanes.ba} towards A` : "lanes unknown"}, about ${r.speedKph} km/h. ` +
-          `${site.map.detours.length ? `${site.map.detours.length} detour${site.map.detours.length > 1 ? "s" : ""} found for the next step. ` : ""}` +
-          site.notes.join(" "),
+        text: [
+          t("From OpenStreetMap: {road}, {km} km from {from} to {to}, {lanes}, about {speed} km/h.", {
+            road: r.name || t("an unnamed road"),
+            km: r.lengthKm,
+            from: r.fromName || "A",
+            to: r.toName || "B",
+            lanes: r.lanes
+              ? t("{ab} lanes towards B and {ba} towards A", { ab: r.lanes.ab, ba: r.lanes.ba })
+              : t("lanes unknown"),
+            speed: r.speedKph,
+          }),
+          site.map.detours.length
+            ? t("{count} detour(s) found for the next step.", { count: site.map.detours.length })
+            : "",
+          ...site.notes.map((note) => t(note)),
+        ]
+          .filter(Boolean)
+          .join(" "),
       });
     } catch (error) {
       setMessage({
@@ -257,7 +273,7 @@ export function MapPicker({ panel }: { panel?: ReactNode }) {
     if (!a || b) {
       setA(at);
       setB(undefined);
-      setMessage({ text: "Now click where the work zone ends: point B." });
+      setMessage({ text: t("Now click where the work zone ends: point B.") });
     } else {
       setB(at);
       void readSite(a, at);
@@ -270,7 +286,7 @@ export function MapPicker({ panel }: { panel?: ReactNode }) {
       left={panel}
       map={
         <SiteMap
-          label="Map: click the two ends of the work zone"
+          label={t("Map: click the two ends of the work zone")}
           className={mapFill}
           onPick={onPick}
           focus={focus}
@@ -293,19 +309,18 @@ export function MapPicker({ panel }: { panel?: ReactNode }) {
           >
             <div className="flex gap-2">
               <input
-                aria-label="Search for a place"
+                aria-label={t("Search for a place")}
                 className="min-w-0 flex-1"
                 value={query}
-                placeholder="University Chowk, Pune"
+                placeholder={t("University Chowk, Pune")}
                 onChange={(event) => setQuery(event.target.value)}
               />
               <button type="submit" disabled={query.trim().length < 3}>
-                Find
+                {t("Find")}
               </button>
             </div>
             <p className="text-sm text-ink-soft">
-              Click where the work zone starts (A), then where it ends (B).
-              Traffic from A to B is the first direction.
+              {t("Click where the work zone starts (A), then where it ends (B). Traffic from A to B is the first direction.")}
             </p>
             {places.length > 1 && (
               <ul className="flex flex-col gap-1">
@@ -329,8 +344,7 @@ export function MapPicker({ panel }: { panel?: ReactNode }) {
             )}
             {message && status(message.text, message.error)}
             <p className="text-xs text-ink-soft">
-              Map data © OpenStreetMap contributors. Roads from Overpass, routes
-              from OSRM, places from Nominatim.
+              {t("Map data © OpenStreetMap contributors. Roads from Overpass, routes from OSRM, places from Nominatim.")}
             </p>
           </form>
         </>
@@ -349,6 +363,7 @@ const sameDetour = (
 /** Routes step: the detours found on the map, to add as alternate routes. */
 export function MapDetours() {
   const { plan, update } = useEditor();
+  const t = useT();
   const map = plan.road.map;
   if (!map) return null;
   const offered = map.detours.filter(
@@ -358,7 +373,7 @@ export function MapDetours() {
     <Stage
       map={
         <SiteMap
-          label="Map of the work zone and its detours"
+          label={t("Map of the work zone and its detours")}
           className={mapFill}
           fit={[...map.path, ...map.detours.flatMap((d) => d.path)]}
           layers={{
@@ -378,8 +393,8 @@ export function MapDetours() {
         <div className={`${glass} flex max-w-xl flex-col gap-3 p-4`}>
           <p className="font-display text-lg leading-tight">
             {offered.length
-              ? `${offered.length} detour${offered.length > 1 ? "s" : ""} found around the work zone`
-              : "Detours on the map"}
+              ? t("{count} detour(s) found around the work zone", { count: offered.length })
+              : t("Detours on the map")}
           </p>
           {offered.length > 0 && (
             <ul className="flex flex-col gap-2">
@@ -394,7 +409,7 @@ export function MapDetours() {
                   />
                   <span className="font-semibold">{detour.name}</span>
                   <span className="text-ink-soft">
-                    {detour.lengthKm} km, about {detour.speedKph} km/h
+                    {t("{km} km, about {speed} km/h", { km: detour.lengthKm, speed: detour.speedKph })}
                   </span>
                   <button
                     type="button"
@@ -415,15 +430,14 @@ export function MapDetours() {
                       )
                     }
                   >
-                    Add as an alternate route
+                    {t("Add as an alternate route")}
                   </button>
                 </li>
               ))}
             </ul>
           )}
           <p className="text-xs text-ink-soft">
-            Dashed: found on the map. Solid: already added. Lanes and the
-            route&apos;s own traffic are guesses to check.
+            {t("Dashed: found on the map. Solid: already added. Lanes and the route's own traffic are guesses to check.")}
           </p>
         </div>
       }
@@ -443,6 +457,7 @@ export function QueueMap({
   result: RunResult;
 }) {
   const { plan } = useEditor();
+  const t = useT();
   const map = plan.road.map;
   const [minute, setMinute] = useState(result.peakHour * 60);
   const [playing, setPlaying] = useState(false);
@@ -492,7 +507,7 @@ export function QueueMap({
     <Stage
       map={
         <SiteMap
-          label="Map of the queues at the work zone"
+          label={t("Map of the queues at the work zone")}
           className={mapFill}
           fit={fit}
           layers={{
@@ -516,7 +531,7 @@ export function QueueMap({
               {clock(minute)}
             </span>
             <span className="text-sm text-paper/75">
-              {working ? "Work under way" : "No work at this hour; all lanes open"}
+              {working ? t("Work under way") : t("No work at this hour; all lanes open")}
             </span>
           </div>
           <div className="flex items-center gap-3">
@@ -528,11 +543,11 @@ export function QueueMap({
                 setPlaying(!playing);
               }}
             >
-              {playing ? "Pause" : `Play ${clock(from)}–${clock(to)}`}
+              {playing ? t("Pause") : t("Play {from}–{to}", { from: clock(from), to: clock(to) })}
             </button>
             <input
               type="range"
-              aria-label="Time of day"
+              aria-label={t("Time of day")}
               min={0}
               max={1439}
               value={minute}
@@ -555,7 +570,7 @@ export function QueueMap({
           </dl>
           {beyond.length > 0 && (
             <p className="text-xs text-paper/70">
-              The queue runs on past the end of the road drawn here.
+              {t("The queue runs on past the end of the road drawn here.")}
             </p>
           )}
         </div>

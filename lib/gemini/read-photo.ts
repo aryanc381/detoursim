@@ -1,4 +1,5 @@
 import "server-only";
+import { LANGUAGES, type Language } from "@/lib/i18n/languages";
 import { z } from "zod";
 import { geminiClient, TEXT_MODEL } from "./client";
 
@@ -36,13 +37,17 @@ Do not count footpaths, parking or service roads. If the photo does not show a r
  * Reads lane counts and the road's name from a site photo with Gemini's
  * structured output. One call; the 429 retries come from the client.
  */
-export async function readRoadPhoto(bytes: Buffer, mimeType: string): Promise<RoadReading> {
+export async function readRoadPhoto(bytes: Buffer, mimeType: string, language: Language = "en"): Promise<RoadReading> {
+  const written = LANGUAGES.find(({ code }) => code === language)!.gemini;
+  const prompt = language === "en" ? PROMPT : `${PROMPT}
+
+Write the notes in ${written}; keep the road's name as it is signed.`;
   const response = await geminiClient().models.generateContent({
     model: TEXT_MODEL,
     contents: [
       {
         role: "user",
-        parts: [{ inlineData: { mimeType, data: bytes.toString("base64") } }, { text: PROMPT }],
+        parts: [{ inlineData: { mimeType, data: bytes.toString("base64") } }, { text: prompt }],
       },
     ],
     config: {
