@@ -528,7 +528,7 @@ Each step ends with something to show. Rough times assume about 5 hours.
 | 1 | `lib/plan.ts`, `lib/sim/*`, `lib/sample.ts`, the tests | 1 h 15 | `pnpm test` passes. `pnpm sample-report` (`scripts/sample-report.ts`, run with tsx) prints the sample's comparison, and daytime is clearly worse than night. **Done.** |
 | 2 | `/sample` page: the editor without saving, the results table, the 2D view | 1 h 15 | The sample page works with the network off. Edit lanes, re-simulate, numbers change. **Demo-able from here.** |
 | 3 | Database: schema, `db:push`, the sites routes, Save and `/sites/[id]`, the list on `/` | 45 min | A site saves, reloads with the same results, and shows in the list. **Done.** |
-| 4 | Photo reader: `/api/read-photo`, "New site from photo" | 30 min | Uploading a road photo pre-fills the lane counts. |
+| 4 | Photo reader: `/api/read-photo`, "New site from photo" | 30 min | Uploading a road photo pre-fills the lane counts. **Done.** The reading also reports `isRoad`, so a non-road photo is refused, and lanes are named away from / toward the camera (A → B is away). |
 | 5 | Omni render: curl check first (§10.2), then the route, the button and the video | 45 min | One phase shows a generated clip; a second click reuses it. |
 | 6 | Dockerfile, local `docker build`, `gcloud run deploy` | 30 min | The public URL serves the sample and a saved site. |
 

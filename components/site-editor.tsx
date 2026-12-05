@@ -16,6 +16,16 @@ import {
 } from "@/lib/plan";
 import { type Comparison, compare } from "@/lib/sim/simulate";
 
+/** What /api/read-photo answers; mirrors RoadReadingSchema on the server. */
+interface RoadReading {
+  isRoad: boolean;
+  name: string;
+  lanesAway: number;
+  lanesToward: number;
+  divided: boolean;
+  notes: string;
+}
+
 const CLASS_NAMES: Record<VehicleClass, string> = {
   twoWheeler: "Two-wheelers",
   car: "Cars",
@@ -59,6 +69,52 @@ export function SiteEditor({
   const [dirty, setDirty] = useState(!siteId);
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState("");
+  const [reading, setReading] = useState<{ busy: boolean; message: string; error?: boolean }>({
+    busy: false,
+    message: "",
+  });
+
+  /** Sends the photo to Gemini and pre-fills the road form from what it saw. */
+  const readRoad = async (file: File) => {
+    setReading({ busy: true, message: "Reading the road from the photo…" });
+    try {
+      const form = new FormData();
+      form.set("photo", file);
+      const response = await fetch("/api/read-photo", { method: "POST", body: form });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error ?? `Reading failed (${response.status})`);
+      const road = body.reading as RoadReading;
+      if (!road.isRoad) {
+        setReading({ busy: false, message: `Gemini did not see a road here. ${road.notes}`, error: true });
+        return;
+      }
+      const away = Math.max(1, road.lanesAway);
+      const toward = Math.max(1, road.lanesToward);
+      update((d) => {
+        if (road.name) d.road.name = road.name;
+        d.road.lanes = { ab: away, ba: toward };
+        // A one-way road: keep one lane for the model, but no traffic in it.
+        if (road.lanesToward === 0) d.demand.peakVph.ba = 0;
+        for (const phase of d.phases) {
+          phase.closedLanes.ab = Math.min(phase.closedLanes.ab, away - 1);
+          phase.closedLanes.ba = Math.min(phase.closedLanes.ba, toward - 1);
+        }
+      });
+      setReading({
+        busy: false,
+        message:
+          `Read from the photo: ${road.lanesAway} lane(s) away from the camera (A → B), ` +
+          `${road.lanesToward} toward it (B → A)${road.divided ? ", divided" : ""}. ${road.notes} ` +
+          "Check the road form before simulating.",
+      });
+    } catch (error) {
+      setReading({
+        busy: false,
+        message: `${error instanceof Error ? error.message : String(error)} Fill in the road by hand.`,
+        error: true,
+      });
+    }
+  };
 
   const update = (change: (draft: Plan) => void) => {
     setPlan((current) => {
@@ -181,15 +237,29 @@ export function SiteEditor({
             if (photoUrl?.startsWith("blob:")) URL.revokeObjectURL(photoUrl);
             setPhotoFile(file);
             setPhotoUrl(file ? URL.createObjectURL(file) : null);
-            if (file) setDirty(true);
+            if (file) {
+              setDirty(true);
+              void readRoad(file);
+            }
           }}
         />
+        {photoFile && (
+          <button className="w-fit text-sm" disabled={reading.busy} onClick={() => readRoad(photoFile)}>
+            Read the road again
+          </button>
+        )}
+        {reading.message && (
+          <p className={`text-sm ${reading.error ? "text-red-700" : "text-blue-900 bg-blue-50 p-2 rounded"}`}>
+            {reading.message}
+          </p>
+        )}
         {photoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- a local object URL or our own API
           <img src={photoUrl} alt="Site photo" className="max-h-72 w-fit border border-neutral-300" />
         ) : (
           <p className="text-sm text-neutral-500">
-            No photo yet. Reading the road from a photo comes with the Gemini key (build step 4).
+            No photo yet. Choose one and Gemini reads the lanes from it; A → B is traffic moving
+            away from the camera.
           </p>
         )}
       </Section>
