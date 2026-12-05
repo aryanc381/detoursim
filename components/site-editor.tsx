@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { HoursField, NumberField, Section, TextField } from "@/components/fields";
 import { QueueView } from "@/components/queue-view";
@@ -33,19 +34,31 @@ const newId = () => Math.random().toString(36).slice(2, 10);
 export function SiteEditor({
   initialName,
   initialPlan,
+  siteId,
+  hasSavedPhoto = false,
   sample = false,
 }: {
   initialName: string;
   initialPlan: Plan;
+  /** Set for a saved site; absent for the sample and for a new site. */
+  siteId?: string;
+  hasSavedPhoto?: boolean;
   sample?: boolean;
 }) {
+  const router = useRouter();
   const [name, setName] = useState(initialName);
   const [plan, setPlan] = useState<Plan>(initialPlan);
   const [comparison, setComparison] = useState<Comparison | null>(null);
   const [issues, setIssues] = useState<string[]>([]);
   const [viewPhaseId, setViewPhaseId] = useState<string | null>(null);
-  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoUrl, setPhotoUrl] = useState<string | null>(
+    hasSavedPhoto && siteId ? `/api/sites/${siteId}/photo` : null,
+  );
   const [runMs, setRunMs] = useState(0);
+  const [dirty, setDirty] = useState(!siteId);
+  const [saving, setSaving] = useState(false);
+  const [saveMessage, setSaveMessage] = useState("");
 
   const update = (change: (draft: Plan) => void) => {
     setPlan((current) => {
@@ -54,6 +67,51 @@ export function SiteEditor({
       return draft;
     });
     setComparison(null);
+    setDirty(true);
+  };
+
+  /** Creates the site (first save, or the sample saved as a copy) or updates it. */
+  const save = async () => {
+    const parsed = PlanSchema.safeParse(plan);
+    if (!parsed.success) {
+      setIssues(parsed.error.issues.map((issue) => `${issue.path.join(" › ")}: ${issue.message}`));
+      setSaveMessage("Fix the problems above before saving.");
+      return;
+    }
+    setSaving(true);
+    setSaveMessage("");
+    try {
+      if (!siteId) {
+        const form = new FormData();
+        form.set("name", sample ? `${name} (copy)` : name);
+        form.set("plan", JSON.stringify(parsed.data));
+        if (photoFile) form.set("photo", photoFile);
+        const response = await fetch("/api/sites", { method: "POST", body: form });
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.error ?? `Save failed (${response.status})`);
+        router.push(`/sites/${body.id}`);
+        return;
+      }
+      const response = await fetch(`/api/sites/${siteId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, plan: parsed.data }),
+      });
+      if (!response.ok) throw new Error((await response.json()).error ?? `Save failed (${response.status})`);
+      if (photoFile) {
+        const form = new FormData();
+        form.set("photo", photoFile);
+        const photoResponse = await fetch(`/api/sites/${siteId}/photo`, { method: "PUT", body: form });
+        if (!photoResponse.ok) throw new Error((await photoResponse.json()).error ?? "Photo upload failed");
+        setPhotoFile(null);
+      }
+      setDirty(false);
+      setSaveMessage(`Saved at ${new Date().toLocaleTimeString("en-IN")}`);
+    } catch (error) {
+      setSaveMessage(error instanceof Error ? error.message : String(error));
+    } finally {
+      setSaving(false);
+    }
   };
 
   const directionName = (direction: Direction) =>
@@ -90,10 +148,26 @@ export function SiteEditor({
         <Link href="/" className="text-sm text-blue-700 underline">
           ← DetourSim
         </Link>
-        <TextField label="Site name" value={name} onChange={setName} width="w-96" />
+        <div className="flex items-end gap-3">
+          <TextField
+            label="Site name"
+            value={name}
+            onChange={(value) => {
+              setName(value);
+              setDirty(true);
+            }}
+            width="w-96"
+          />
+          <button onClick={save} disabled={saving || (!dirty && !sample)} className="font-semibold">
+            {saving ? "Saving…" : siteId ? "Save" : sample ? "Save as a new site" : "Save site"}
+          </button>
+          <span className="text-sm text-neutral-600">
+            {saveMessage || (siteId && dirty ? "Unsaved changes" : "")}
+          </span>
+        </div>
         {sample && (
           <p className="text-sm text-neutral-600">
-            Sample site: edit anything and simulate. Nothing here is saved.
+            Sample site: edit anything and simulate. It is not saved unless you save it as a new site.
           </p>
         )}
       </header>
@@ -103,13 +177,15 @@ export function SiteEditor({
           type="file"
           accept="image/jpeg,image/png,image/webp"
           onChange={(event) => {
-            const file = event.target.files?.[0];
-            if (photoUrl) URL.revokeObjectURL(photoUrl);
+            const file = event.target.files?.[0] ?? null;
+            if (photoUrl?.startsWith("blob:")) URL.revokeObjectURL(photoUrl);
+            setPhotoFile(file);
             setPhotoUrl(file ? URL.createObjectURL(file) : null);
+            if (file) setDirty(true);
           }}
         />
         {photoUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element -- a local object URL
+          // eslint-disable-next-line @next/next/no-img-element -- a local object URL or our own API
           <img src={photoUrl} alt="Site photo" className="max-h-72 w-fit border border-neutral-300" />
         ) : (
           <p className="text-sm text-neutral-500">

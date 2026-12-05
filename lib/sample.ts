@@ -71,3 +71,18 @@ export const SAMPLE_PLAN: Plan = {
     },
   ],
 };
+
+/** A new site before anything is known about it: one phase to start from. */
+export function blankPlan(): Plan {
+  return {
+    road: { name: "", fromName: "A", toName: "B", lanes: { ab: 2, ba: 2 }, lengthKm: 1, speedKph: 30 },
+    altRoutes: [],
+    demand: {
+      peakVph: { ab: 2000, ba: 2000 },
+      mix: { twoWheeler: 0.62, car: 0.28, bus: 0.04, truck: 0.06 },
+    },
+    phases: [
+      { id: "phase-1", name: "Phase 1", closedLanes: { ab: 1, ba: 0 }, hours: { start: 8, end: 20 }, diversions: [] },
+    ],
+  };
+}
