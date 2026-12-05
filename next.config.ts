@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // A self-contained server for the Cloud Run image (see Dockerfile).
+  output: "standalone",
   // The dev server only trusts localhost. Allow 127.0.0.1 (headless browser
   // checks) and this PC's LAN address, so the laptop can open the dev server.
   allowedDevOrigins: ["127.0.0.1", "192.168.1.102"],

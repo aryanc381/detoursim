@@ -1,0 +1,8 @@
+# Never in the image: secrets, local builds and installs, and git.
+.env*
+.next
+node_modules
+.git
+scripts
+docs
+*.log
