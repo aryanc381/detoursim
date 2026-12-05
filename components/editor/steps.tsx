@@ -113,14 +113,12 @@ function PhotoStep() {
 function RoadStep() {
   const { plan, update, directionName } = useEditor();
   return (
-    <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-      <div className="flex flex-col gap-3 lg:order-2">
-        <MapPicker />
-      </div>
-      <div className="flex flex-col gap-3 lg:order-1">
+    <MapPicker
+      panel={
+      <div className="flex flex-col gap-3">
       <h2 className="font-display text-xl">The road</h2>
       <div className="flex flex-wrap gap-3">
-        <TextField label="Road"  value={plan.road.name} onChange={(v) => update((d) => void (d.road.name = v))} width="w-72" />
+        <TextField label="Road"  value={plan.road.name} onChange={(v) => update((d) => void (d.road.name = v))} width="w-[19rem]" />
         <TextField label="Place A" value={plan.road.fromName} onChange={(v) => update((d) => void (d.road.fromName = v))} width="w-40" />
         <TextField label="Place B" value={plan.road.toName} onChange={(v) => update((d) => void (d.road.toName = v))} width="w-40" />
       </div>
@@ -140,7 +138,8 @@ function RoadStep() {
         <NumberField label="Free-flow speed (km/h)" value={plan.road.speedKph} min={5} width="w-36" onChange={(v) => update((d) => void (d.road.speedKph = v))} />
       </div>
       </div>
-    </div>
+      }
+    />
   );
 }
 

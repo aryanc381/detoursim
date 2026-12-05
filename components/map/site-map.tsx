@@ -81,7 +81,7 @@ export function SiteMap({
       zoom: 12,
       attributionControl: { compact: true },
     });
-    instance.addControl(new NavigationControl({ showCompass: false }), "top-right");
+    instance.addControl(new NavigationControl({ showCompass: false }), "bottom-right");
     instance.on("load", () => {
       for (const id of ["routes", "zone", "queues", "ends"]) {
         instance.addSource(id, { type: "geojson", data: collection([]) });
