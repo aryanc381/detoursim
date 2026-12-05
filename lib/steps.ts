@@ -27,8 +27,8 @@ export const STEPS = [
   },
   {
     slug: "video",
-    title: "See it",
-    hint: "A generated video of one phase, and the simulation itself, minute by minute.",
+    title: "Simulation",
+    hint: "The simulated weekday on the real road, with its results and Gemini's suggestions to try. Below, videos of the plans side by side.",
   },
   {
     slug: "notice",

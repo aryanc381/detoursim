@@ -452,9 +452,12 @@ export function MapDetours() {
 export function QueueMap({
   phase,
   result,
+  bare = false,
 }: {
   phase: Phase;
   result: RunResult;
+  /** Just the map and its clock, to fill a panel: no stage, photo or full screen. */
+  bare?: boolean;
 }) {
   const { plan } = useEditor();
   const t = useT();
@@ -503,9 +506,7 @@ export function QueueMap({
       ? `${plan.road.fromName} → ${plan.road.toName}`
       : `${plan.road.toName} → ${plan.road.fromName}`;
 
-  return (
-    <Stage
-      map={
+  const mapView = (
         <SiteMap
           label={t("Map of the queues at the work zone")}
           className={mapFill}
@@ -523,8 +524,8 @@ export function QueueMap({
               .map((r) => ({ path: r.path!, added: true })),
           }}
         />
-      }
-      bottom={
+  );
+  const clockBar = (
         <div className={`${darkGlass} flex w-full max-w-3xl flex-col gap-3 p-4`}>
           <div className="flex items-baseline gap-3">
             <span className="font-display text-4xl leading-none tabular-nums">
@@ -574,7 +575,17 @@ export function QueueMap({
             </p>
           )}
         </div>
-      }
-    />
   );
+
+  if (bare) {
+    return (
+      <div className="relative size-full overflow-hidden bg-ink">
+        <div className="absolute inset-0">{mapView}</div>
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-start gap-2 p-3 pr-14 sm:p-4 sm:pr-16">
+          {clockBar}
+        </div>
+      </div>
+    );
+  }
+  return <Stage map={mapView} bottom={clockBar} />;
 }

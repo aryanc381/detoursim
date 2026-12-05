@@ -6,12 +6,11 @@ import { useState } from "react";
 import { useEditor } from "@/components/editor/editor";
 import { CompareClips } from "@/components/compare-clips";
 import { HoursField, NumberField, TextField } from "@/components/fields";
-import { MapDetours, MapPicker, QueueMap } from "@/components/map/map-panels";
+import { MapDetours, MapPicker } from "@/components/map/map-panels";
 import { Notice } from "@/components/notice";
-import { QueueView } from "@/components/queue-view";
 import { RenderPanel } from "@/components/render-panel";
 import { ResultsTable } from "@/components/results-table";
-import { Suggestions } from "@/components/suggestions";
+import { SimWorkspace } from "@/components/sim-workspace";
 import { DIRECTIONS, VEHICLE_CLASSES, type VehicleClass } from "@/lib/plan";
 import { useT } from "@/lib/i18n/client";
 import { buildRenderPrompt } from "@/lib/render-prompt";
@@ -431,7 +430,6 @@ function ResultsStep() {
         {t("{runs} runs in {ms} ms", { runs: 1 + comparison.phases.length + comparison.phases.filter((p) => p.withDiversions).length, ms: runMs })}
       </p>
       <ResultsTable plan={plan} comparison={comparison} />
-      <Suggestions />
     </>
   );
 }
@@ -456,6 +454,7 @@ function VideoStep() {
 
   return (
     <>
+      <SimWorkspace />
       <CompareClips plan={plan} comparison={outcome.comparison} siteId={siteId} unsaved={unsaved} />
       <h2 className="mt-6 font-display text-xl">{t("One plan at a time")}</h2>
       <div className="flex flex-wrap items-center gap-4 text-sm">
@@ -479,24 +478,6 @@ function VideoStep() {
         phaseId={viewPhase.id}
         prompt={buildRenderPrompt(plan, viewPhase, shownResult, diverted).prompt}
       />
-      {plan.road.map && (
-        <>
-          <h2 className="mt-6 font-display text-xl">{t("On the map")}</h2>
-          <p className="max-w-[62ch] text-sm text-ink-soft">
-            {t("The queue the simulation measured, drawn back along the real road from the work zone.")}
-          </p>
-          <QueueMap key={`${viewPhase.id}-${diverted ? "d" : "n"}`} phase={viewPhase} result={shownResult} />
-        </>
-      )}
-      <h2 className="mt-6 font-display text-xl">{t("The simulation, minute by minute")}</h2>
-      <p className="max-w-[62ch] text-sm text-ink-soft">
-        {t("The video above illustrates the numbers; this view is the simulation itself. Pink is the closed work zone, light dots are queued vehicles.")}
-      </p>
-      <QueueView key={`${viewPhase.id}-${diverted ? "d" : "n"}`} plan={plan} phase={viewPhase} result={shownResult} />
-      {/* The results and Gemini's suggestions beside the simulation: apply one and watch it above. */}
-      <h2 className="mt-6 font-display text-xl">{t("Results of a weekday")}</h2>
-      <ResultsTable plan={plan} comparison={outcome.comparison} />
-      <Suggestions />
     </>
   );
 }
