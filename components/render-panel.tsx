@@ -15,11 +15,14 @@ export function RenderPanel({
   unsaved,
   phaseId,
   prompt,
+  compact = false,
 }: {
   siteId?: string;
   unsaved: boolean;
   phaseId: string;
   prompt: string;
+  /** Side by side: no prompt underneath, and the clip fills its column. */
+  compact?: boolean;
 }) {
   const [state, setState] = useState<{ status: Status; renderId?: string; message?: string }>({
     status: "none",
@@ -84,7 +87,7 @@ export function RenderPanel({
         <video
           key={state.renderId}
           src={`/api/renders/${state.renderId}`}
-          className="w-full max-w-3xl rounded-2xl border border-ink shadow-hard"
+          className={`w-full rounded-2xl border border-ink shadow-hard ${compact ? "aspect-video bg-ink object-cover" : "max-w-3xl"}`}
           controls
           autoPlay
           muted
@@ -92,7 +95,9 @@ export function RenderPanel({
           playsInline
         />
       ) : (
-        <div className="flex flex-wrap items-center gap-3 text-sm">
+        <div
+          className={`flex flex-wrap items-center gap-3 text-sm ${compact ? "aspect-video content-center justify-center rounded-2xl border border-dashed border-rule bg-card p-4 text-center" : ""}`}
+        >
           <button className="btn-ink" onClick={render} disabled={Boolean(blocked) || busy || state.status === "rendering"}>
             {busy ? t("Generating…") : t("Generate video of this phase (about $0.56)")}
           </button>
@@ -101,7 +106,7 @@ export function RenderPanel({
           </span>
         </div>
       )}
-      <details className="text-xs text-ink-soft">
+      <details className={`text-xs text-ink-soft ${compact ? "hidden" : ""}`}>
         <summary className="w-fit cursor-pointer">{t("The video prompt, written from the simulation")}</summary>
         <pre className="mt-2 max-w-3xl rounded-xl border border-rule bg-card p-3 whitespace-pre-wrap">{prompt}</pre>
       </details>

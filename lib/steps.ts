@@ -30,6 +30,11 @@ export const STEPS = [
     title: "See it",
     hint: "A generated video of one phase, and the simulation itself, minute by minute.",
   },
+  {
+    slug: "notice",
+    title: "Traffic notice",
+    hint: "A draft notice for the traffic police and the public, in Marathi and English, from the plan and what the simulation found. Print it or save it as a PDF.",
+  },
 ] as const;
 
 export type StepSlug = (typeof STEPS)[number]["slug"];

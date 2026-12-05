@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter, useSelectedLayoutSegment } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { LanguageToggle, useLanguage, useT } from "@/lib/i18n/client";
-import { type Language, allVersions } from "@/lib/i18n/languages";
+import type { Language } from "@/lib/i18n/languages";
+import { sampleName } from "@/lib/i18n/sample-names";
 import { type Direction, type Plan, PlanSchema } from "@/lib/plan";
 import { type Comparison, compare } from "@/lib/sim/simulate";
 import { STEPS, type StepSlug, isStep, stepForIssuePath, stepHref, stepIndex } from "@/lib/steps";
@@ -77,30 +78,9 @@ const issuesOf = (plan: Plan): PlanIssue[] | null => {
   }));
 };
 
-/**
- * The sample's own names, in the page's language. A name the user changed is
- * left alone: only text that is the sample's, in any language, is swapped.
- */
-const SAMPLE_TEXTS = [
-  "University Chowk (sample)",
-  "Ganeshkhind Road at University Chowk",
-  "Shivajinagar",
-  "Aundh / Baner",
-  "Pashan Road",
-  "Senapati Bapat Road",
-  "Phase 1: one lane closed, daytime",
-  "Phase 1: one lane closed, night",
-  "Phase 1: daytime + truck ban",
-  "Via University Road",
-];
-
-function sampleText(text: string, language: Language, translate: (text: string) => string): string {
-  const english = SAMPLE_TEXTS.find((one) => allVersions(one).includes(text));
-  return english ? translate(english) : text;
-}
-
-function samplePlan(plan: Plan, language: Language, translate: (text: string) => string): Plan {
-  const swap = (text: string) => sampleText(text, language, translate);
+/** The sample with its names in the page's language. */
+function samplePlan(plan: Plan, language: Language): Plan {
+  const swap = (text: string) => sampleName(text, language);
   return {
     ...plan,
     road: {
@@ -160,10 +140,10 @@ export function EditorProvider({
   const [planState, setPlan] = useState<Plan>(initialPlan);
   // The sample shows its names in the page's language.
   const plan = useMemo(
-    () => (sample ? samplePlan(planState, language, t) : planState),
-    [sample, planState, language, t],
+    () => (sample ? samplePlan(planState, language) : planState),
+    [sample, planState, language],
   );
-  const shownName = sample ? sampleText(name, language, t) : name;
+  const shownName = sample ? sampleName(name, language) : name;
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(
     hasSavedPhoto && siteId ? `/api/sites/${siteId}/photo` : (samplePhoto?.url ?? null),
@@ -179,12 +159,12 @@ export function EditorProvider({
     window.scrollTo({ top: 0 });
   }, [step]);
 
-  const showsResults = step === "results" || step === "video";
+  const showsResults = step === "results" || step === "video" || step === "notice";
   const outcome = useMemo(() => (showsResults ? run(plan) : null), [plan, showsResults]);
 
   const update = (change: (draft: Plan) => void) => {
     setPlan((current) => {
-      const draft = structuredClone(sample ? samplePlan(current, language, t) : current);
+      const draft = structuredClone(sample ? samplePlan(current, language) : current);
       change(draft);
       return draft;
     });
@@ -334,7 +314,7 @@ export function EditorProvider({
   return (
     <EditorContext.Provider value={editor}>
       <main className="mx-auto flex w-full max-w-5xl flex-col px-5 pb-16 sm:px-8">
-        <header className="sticky top-0 z-10 -mx-5 flex items-center gap-4 border-b border-rule bg-paper/90 px-5 py-3 backdrop-blur sm:-mx-8 sm:px-8">
+        <header className="sticky top-0 z-10 -mx-5 flex print:hidden items-center gap-4 border-b border-rule bg-paper/90 px-5 py-3 backdrop-blur sm:-mx-8 sm:px-8">
           <Link href="/sites" className="font-display text-xl tracking-[-0.01em] no-underline">
             DetourSim
           </Link>
@@ -369,7 +349,7 @@ export function EditorProvider({
           </button>
         </header>
 
-        <div className="mt-8 flex flex-col gap-2">
+        <div className="mt-8 flex flex-col gap-2 print:hidden">
           <label className="sr-only" htmlFor="site-name">
             {t("Site name")}
           </label>
@@ -402,7 +382,7 @@ function StepLine({ siteKey, current }: { siteKey: string; current: StepSlug }) 
   const t = useT();
   const at = stepIndex(current);
   return (
-    <nav aria-label={t("Steps")} className="mt-6 mb-10">
+    <nav aria-label={t("Steps")} className="mt-6 mb-10 print:hidden">
       <ol className="metro-line">
         {STEPS.map((step, i) => (
           <li key={step.slug} className="metro-stop" data-state={i < at ? "passed" : i === at ? "current" : "ahead"}>
@@ -425,7 +405,7 @@ function StepNav({ siteKey, current }: { siteKey: string; current: StepSlug }) {
   const previous = STEPS[at - 1];
   const next = STEPS[at + 1];
   return (
-    <nav aria-label="Previous and next step" className="mt-12 flex items-center gap-3 border-t border-rule pt-6">
+    <nav aria-label="Previous and next step" className="mt-12 flex items-center gap-3 border-t border-rule pt-6 print:hidden">
       {previous && (
         <Link href={stepHref(siteKey, previous.slug)} scroll={false} className="btn">
           ← <span className="sm:hidden">{t("Back")}</span>

@@ -1,10 +1,10 @@
-import { desc } from "drizzle-orm";
+import { desc, ne } from "drizzle-orm";
 import Link from "next/link";
 import { Suspense } from "react";
 import { db } from "@/lib/db/client";
 import { LanguageToggle, T } from "@/lib/i18n/client";
 import { sites } from "@/lib/db/schema";
-import { SAMPLE_NAME } from "@/lib/sample";
+import { SAMPLE_NAME, SAMPLE_SITE_ID } from "@/lib/sample";
 import { stepHref } from "@/lib/steps";
 
 /** Every site, to open one or start another. */
@@ -59,6 +59,7 @@ async function SavedSites() {
   const rows = await db
     .select({ id: sites.id, name: sites.name, updatedAt: sites.updatedAt })
     .from(sites)
+    .where(ne(sites.id, SAMPLE_SITE_ID))
     .orderBy(desc(sites.updatedAt))
     .catch(() => null);
   if (!rows) return <li className="py-4 text-sm text-danger">

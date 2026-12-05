@@ -4,8 +4,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { useState } from "react";
 import { useEditor } from "@/components/editor/editor";
+import { CompareClips } from "@/components/compare-clips";
 import { HoursField, NumberField, TextField } from "@/components/fields";
 import { MapDetours, MapPicker, QueueMap } from "@/components/map/map-panels";
+import { Notice } from "@/components/notice";
 import { QueueView } from "@/components/queue-view";
 import { RenderPanel } from "@/components/render-panel";
 import { ResultsTable } from "@/components/results-table";
@@ -33,6 +35,7 @@ const BODIES: Record<StepSlug, () => React.ReactNode> = {
   phases: PhasesStep,
   results: ResultsStep,
   video: VideoStep,
+  notice: NoticeStep,
 };
 
 /**
@@ -48,7 +51,7 @@ export function EditorStep() {
   const Body = BODIES[step];
   return (
     <section aria-labelledby="step-title" className="flex flex-col gap-4">
-      <div>
+      <div className="print:hidden">
         <h1 id="step-title" className="font-display text-[2rem] leading-tight tracking-[-0.01em]">
           {t(title)}
         </h1>
@@ -384,6 +387,15 @@ function PhasesStep() {
   );
 }
 
+function NoticeStep() {
+  const { outcome, plan } = useEditor();
+  const t = useT();
+  if (!outcome) return null;
+  if (!outcome.comparison) return <PlanIssues />;
+  if (plan.phases.length === 0) return <p className="text-sm text-ink-soft">{t("Add a phase to see it.")}</p>;
+  return <Notice />;
+}
+
 /** The plan's problems, each with a link to the page that fixes it. */
 function PlanIssues() {
   const { outcome, siteKey } = useEditor();
@@ -425,7 +437,10 @@ function ResultsStep() {
 }
 
 function VideoStep() {
-  const { plan, outcome, siteId, dirty } = useEditor();
+  const { plan, outcome, siteId: savedId, dirty, sample } = useEditor();
+  // The sample makes and shows its clips without being saved.
+  const siteId = sample ? "sample" : savedId;
+  const unsaved = sample ? false : dirty;
   const t = useT();
   const [chosenPhaseId, setChosenPhaseId] = useState<string | null>(null);
   const [viewDiverted, setViewDiverted] = useState(false);
@@ -441,6 +456,8 @@ function VideoStep() {
 
   return (
     <>
+      <CompareClips plan={plan} comparison={outcome.comparison} siteId={siteId} unsaved={unsaved} />
+      <h2 className="mt-6 font-display text-xl">{t("One plan at a time")}</h2>
       <div className="flex flex-wrap items-center gap-4 text-sm">
         <select aria-label={t("Phase to show")} value={viewPhase.id} onChange={(event) => setChosenPhaseId(event.target.value)}>
           {plan.phases.map((phase) => (
@@ -458,7 +475,7 @@ function VideoStep() {
       </div>
       <RenderPanel
         siteId={siteId}
-        unsaved={dirty}
+        unsaved={unsaved}
         phaseId={viewPhase.id}
         prompt={buildRenderPrompt(plan, viewPhase, shownResult, diverted).prompt}
       />

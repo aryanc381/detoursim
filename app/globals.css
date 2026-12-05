@@ -205,14 +205,14 @@
   .metro-line {
     position: relative;
     display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-template-columns: repeat(8, minmax(0, 1fr));
   }
   .metro-line::before {
     content: "";
     position: absolute;
     top: calc(1.125rem - 3px);
-    right: calc(100% / 14);
-    left: calc(100% / 14);
+    right: calc(100% / 16);
+    left: calc(100% / 16);
     height: 6px;
     border-radius: 3px;
     background: var(--metro-pink);
@@ -313,5 +313,20 @@
   .btn:hover,
   .metro-stop a:hover .metro-dot {
     transform: none;
+  }
+}
+
+/* The traffic notice prints on its own, on white A4. */
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+  body {
+    background: #fff;
+  }
+  nextjs-portal,
+  .maplibregl-ctrl-group {
+    display: none;
   }
 }
