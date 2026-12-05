@@ -77,7 +77,7 @@ The product compares **plans**, not routes. Navigation apps react to a jam that 
 - **Simulation** (pure, no I/O, runs in the browser). Interface: `simulate(plan, phase, withDiversions, seed) → result`, plus a baseline run with no phase. The result carries per-plan metrics and per-minute queue lengths for the 2D view. This is the core of the product and the only module with tests.
 - **Plan model**. One document per site: road (name, lanes per direction), alternate routes (name, length in km, lanes, free-flow speed), demand (peak vehicles per hour per direction, vehicle mix), phases (name, closed lanes per direction, work hours), diversion rules per phase (vehicle classes, share %, alternate route, active hours). Validated with Zod at the API boundary.
 - **Photo reader** (server). Sends the photo to Gemini with structured output and returns a partial road model the form pre-fills. One call per upload, no automatic retries.
-- **Renderer** (server). Builds a prompt from the phase and its simulation result (closed lanes, worst queue length, vehicle mix, time of day), calls Veo 3.1 Fast image-to-video with the site photo, polls until done and stores the clip. One clip per phase, at its peak hour.
+- **Renderer** (server). Builds a prompt from the phase and its simulation result (closed lanes, worst queue length, vehicle mix, time of day), calls Gemini Omni 1.2 Flash (image to video, through the Interactions API) with the site photo and stores the clip. One clip per phase, at its peak hour.
 - **Storage** (server). Drizzle over Neon.
 - **UI**. A page for the sample site and saved sites, laid out top to bottom: photo and road form, alternate routes and demand, phases, diversions, results table, video or 2D view. Saving is explicit. No styling effort beyond legibility.
 
@@ -85,7 +85,7 @@ The product compares **plans**, not routes. Navigation apps react to a jam that 
 
 - A queue model, not car-following. One simulated weekday at a 1-second step.
 - Arrivals per direction and vehicle class are random but seeded, with one stream per name (mulberry32 seeded by FNV-1a over seed and name, the same approach as ada-twin's simulation). The volume follows one built-in weekday curve scaled to the peak vehicles per hour, with morning and evening peaks.
-- Vehicle classes count in passenger-car units (two-wheeler about 0.5, car 1.0, bus and truck about 3). Each open lane discharges at a fixed saturation flow; a lane closed during work hours discharges nothing, and the work zone reduces the remaining lanes' flow. Vehicles that cannot pass wait in a queue whose length is shown in metres.
+- Vehicle classes count in passenger-car units (IRC:106: two-wheeler 0.5, car 1.0, bus and truck 2.2). Each open lane discharges at a fixed saturation flow; a lane closed during work hours discharges nothing, and the work zone reduces the remaining lanes' flow. Vehicles that cannot pass wait in a queue whose length is shown in metres.
 - Diverted vehicles leave the work-zone queue and take the alternate route, whose travel time grows with its load (BPR: free-flow time × (1 + 0.15 (volume / capacity)^4)). Their extra delay is the alternate travel time minus the work-zone free-flow time.
 - Every run uses the same seed, so each phase and the baseline meet the same arrivals.
 
@@ -113,8 +113,8 @@ The product compares **plans**, not routes. Navigation apps react to a jam that 
 
 - Next.js 16 (the existing scaffold), App Router, route handlers for the API.
 - Drizzle ORM with the Neon serverless driver; one `DATABASE_URL` for dev and prod.
-- No auth. Anyone with the link can view and edit every site and trigger Gemini and Veo calls; accepted for the demo.
-- Gemini for reading the photo and Veo 3.1 Fast for video, with model ids in environment variables with defaults. `GEMINI_API_KEY` in the environment.
+- No auth. Anyone with the link can view and edit every site and trigger Gemini calls; accepted for the demo.
+- Gemini for reading the photo and Gemini Omni 1.2 Flash for video (Veo 3.1 was shut down in the Gemini API on 22 October 2026), with model ids in environment variables with defaults. `GEMINI_API_KEY` in the environment.
 - Deployed to Cloud Run in `asia-south1` as a standalone Next.js build in a Dockerfile, via `gcloud run deploy --source`.
 
 ### Build order
@@ -122,7 +122,7 @@ The product compares **plans**, not routes. Navigation apps react to a jam that 
 1. Simulation, results table and 2D view on the hardcoded University Chowk sample, fully offline.
 2. Photo reader and the road form.
 3. Saving and loading sites in Neon.
-4. Veo render.
+4. Omni render.
 5. Cloud Run deploy.
 
 If time runs out after step 1 or 2, the demo still stands.
@@ -135,7 +135,7 @@ If time runs out after step 1 or 2, the demo still stands.
   - The same plan and seed give identical results.
   - Closing a lane never lowers delay or queue length compared with the baseline.
   - A diversion shrinks the work-zone queue and raises the alternate route's travel time.
-- No tests for the UI, the database or the Gemini and Veo calls.
+- No tests for the UI, the database or the Gemini calls.
 - No prior art: ada-twin's simulation package has no tests.
 
 ## Out of Scope
@@ -153,6 +153,8 @@ If time runs out after step 1 or 2, the demo still stands.
 
 ## Further Notes
 
+- How to build it, in detail: [IMPLEMENTATION.md](IMPLEMENTATION.md).
+
 - The world model is deliberately the second layer. The simulation is the source of truth for every number; the generated video only illustrates what the simulation measured. This keeps the numbers defensible in front of the traffic police while still showing the plan on the real road.
-- Veo 3.1 Fast costs about $0.10–0.12 per second of video (about $1 for an 8-second clip) with no free tier, as of December 2026. With no auth, anyone can spend it; rendering only on a button press and reusing saved clips keeps that bounded.
+- Gemini Omni 1.2 Flash costs about $0.07 per second of 720p video (about $0.56 for an 8-second clip) or $0.023 per second at 360p, as of December 2026. With no auth, anyone can spend it; rendering only on a button press and reusing saved clips keeps that bounded.
 - The README describes a larger plan for DetourSim. Trim it to match this spec after the build.
