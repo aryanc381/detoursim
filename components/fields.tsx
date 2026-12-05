@@ -113,29 +113,3 @@ export function HoursField({
     </div>
   );
 }
-
-/** One step of the editor: a station on the metro line down the page. */
-export function Station({
-  step,
-  title,
-  hint,
-  children,
-}: {
-  step: number;
-  title: string;
-  hint?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="station" aria-labelledby={`step-${step}`}>
-      <span className="station-stop" aria-hidden>
-        {step}
-      </span>
-      <h2 id={`step-${step}`} className="font-display text-[1.75rem] leading-tight tracking-[-0.01em]">
-        {title}
-      </h2>
-      {hint && <p className="mt-1 max-w-[62ch] text-sm text-ink-soft">{hint}</p>}
-      <div className="mt-4 flex flex-col gap-3">{children}</div>
-    </section>
-  );
-}
