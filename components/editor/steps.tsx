@@ -5,9 +5,11 @@ import { notFound } from "next/navigation";
 import { useState } from "react";
 import { useEditor } from "@/components/editor/editor";
 import { HoursField, NumberField, TextField } from "@/components/fields";
+import { MapDetours, MapPicker, QueueMap } from "@/components/map/map-panels";
 import { QueueView } from "@/components/queue-view";
 import { RenderPanel } from "@/components/render-panel";
 import { ResultsTable } from "@/components/results-table";
+import { Suggestions } from "@/components/suggestions";
 import { DIRECTIONS, VEHICLE_CLASSES, type VehicleClass } from "@/lib/plan";
 import { buildRenderPrompt } from "@/lib/render-prompt";
 import { STEPS, type StepSlug, stepHref, stepIndex } from "@/lib/steps";
@@ -111,9 +113,14 @@ function PhotoStep() {
 function RoadStep() {
   const { plan, update, directionName } = useEditor();
   return (
-    <>
+    <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <div className="flex flex-col gap-3 lg:order-2">
+        <MapPicker />
+      </div>
+      <div className="flex flex-col gap-3 lg:order-1">
+      <h2 className="font-display text-xl">The road</h2>
       <div className="flex flex-wrap gap-3">
-        <TextField label="Road" value={plan.road.name} onChange={(v) => update((d) => void (d.road.name = v))} width="w-72" />
+        <TextField label="Road"  value={plan.road.name} onChange={(v) => update((d) => void (d.road.name = v))} width="w-72" />
         <TextField label="Place A" value={plan.road.fromName} onChange={(v) => update((d) => void (d.road.fromName = v))} width="w-40" />
         <TextField label="Place B" value={plan.road.toName} onChange={(v) => update((d) => void (d.road.toName = v))} width="w-40" />
       </div>
@@ -132,7 +139,8 @@ function RoadStep() {
         <NumberField label="Work zone length (km)" value={plan.road.lengthKm} step={0.1} min={0.1} width="w-36" onChange={(v) => update((d) => void (d.road.lengthKm = v))} />
         <NumberField label="Free-flow speed (km/h)" value={plan.road.speedKph} min={5} width="w-36" onChange={(v) => update((d) => void (d.road.speedKph = v))} />
       </div>
-    </>
+      </div>
+    </div>
   );
 }
 
@@ -140,6 +148,7 @@ function RoutesStep() {
   const { plan, update } = useEditor();
   return (
     <>
+      <MapDetours />
       {plan.altRoutes.length === 0 && <p className="text-sm text-ink-soft">No alternate routes: nothing can be diverted.</p>}
       {plan.altRoutes.map((route, r) => (
         <div key={route.id} className="flex flex-wrap items-end gap-3 border-l-[6px] border-line-blue pl-4">
@@ -402,6 +411,7 @@ function ResultsStep() {
         {1 + comparison.phases.length + comparison.phases.filter((p) => p.withDiversions).length} runs in {runMs} ms
       </p>
       <ResultsTable plan={plan} comparison={comparison} />
+      <Suggestions />
     </>
   );
 }
@@ -443,6 +453,15 @@ function VideoStep() {
         phaseId={viewPhase.id}
         prompt={buildRenderPrompt(plan, viewPhase, shownResult, diverted).prompt}
       />
+      {plan.road.map && (
+        <>
+          <h2 className="mt-6 font-display text-xl">On the map</h2>
+          <p className="max-w-[62ch] text-sm text-ink-soft">
+            The queue the simulation measured, drawn back along the real road from the work zone.
+          </p>
+          <QueueMap key={`${viewPhase.id}-${diverted ? "d" : "n"}`} phase={viewPhase} result={shownResult} />
+        </>
+      )}
       <h2 className="mt-6 font-display text-xl">The simulation, minute by minute</h2>
       <p className="max-w-[62ch] text-sm text-ink-soft">
         The video above illustrates the numbers; this view is the simulation itself. Pink is the closed work zone, light

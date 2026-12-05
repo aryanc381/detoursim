@@ -1,4 +1,7 @@
-import type { Plan } from "./plan";
+import type { Plan, RoadMap } from "./plan";
+// The work zone on the map: the last 1.2 km of Ganeshkhind Road before
+// University Chowk, read from OpenStreetMap through /api/geo/site.
+import SAMPLE_MAP from "./sample-map.json";
 
 /**
  * University Chowk, Ganeshkhind Road, during the flyover and metro work.
@@ -15,6 +18,7 @@ export const SAMPLE_PLAN: Plan = {
     lanes: { ab: 3, ba: 3 },
     lengthKm: 1.2,
     speedKph: 30,
+    map: SAMPLE_MAP as RoadMap,
   },
   altRoutes: [
     {

@@ -7,6 +7,8 @@ const eslintConfig = defineConfig([
   ...nextTs,
   // Override default ignores of eslint-config-next.
   globalIgnores([
+    // MapLibre's worker, copied in from node_modules.
+    "public/maplibre/**",
     // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",

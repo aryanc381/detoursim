@@ -18,6 +18,33 @@ export type VehicleClass = z.infer<typeof VehicleClassSchema>;
 const perDirection = <T extends z.ZodType>(value: T) =>
   z.object({ ab: value, ba: value });
 
+/** [lat, lng] in degrees. */
+const LatLngSchema = z.tuple([z.number().min(-90).max(90), z.number().min(-180).max(180)]);
+const PathSchema = z.array(LatLngSchema).max(400);
+
+/** A detour found on the map, offered on the routes step until it is added. */
+export const MapDetourSchema = z.object({
+  name: z.string(),
+  lengthKm: z.number().positive().max(50),
+  speedKph: z.number().positive().max(120),
+  path: PathSchema,
+});
+export type MapDetour = z.infer<typeof MapDetourSchema>;
+
+/**
+ * Where the site is, when it was picked on the map: the work zone from A to
+ * B, the road leading into it each way (where a queue grows, starting at the
+ * zone), and the detours found around it. Optional: a plan typed by hand has none.
+ */
+export const RoadMapSchema = z.object({
+  a: LatLngSchema,
+  b: LatLngSchema,
+  path: PathSchema,
+  upstream: z.object({ ab: PathSchema, ba: PathSchema }),
+  detours: z.array(MapDetourSchema).max(4),
+});
+export type RoadMap = z.infer<typeof RoadMapSchema>;
+
 export const RoadSchema = z.object({
   name: z.string(),
   fromName: z.string(),
@@ -27,6 +54,7 @@ export const RoadSchema = z.object({
   lengthKm: z.number().positive().max(20),
   /** Free-flow speed through it. */
   speedKph: z.number().positive().max(120),
+  map: RoadMapSchema.optional(),
 });
 export type Road = z.infer<typeof RoadSchema>;
 
@@ -40,6 +68,8 @@ export const AltRouteSchema = z.object({
   speedKph: z.number().positive().max(120),
   /** Its own traffic at the peak hour, per direction. */
   backgroundPeakVph: z.number().min(0).max(20000),
+  /** Its line on the map, when it was added from there. */
+  path: PathSchema.optional(),
 });
 export type AltRoute = z.infer<typeof AltRouteSchema>;
 
