@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { HoursField, NumberField, Section, TextField } from "@/components/fields";
 import { QueueView } from "@/components/queue-view";
+import { RenderPanel } from "@/components/render-panel";
+import { buildRenderPrompt } from "@/lib/render-prompt";
 import { ResultsTable } from "@/components/results-table";
 import {
   DIRECTIONS,
@@ -20,8 +22,11 @@ import { type Comparison, compare } from "@/lib/sim/simulate";
 interface RoadReading {
   isRoad: boolean;
   name: string;
+  awayVisible: boolean;
   lanesAway: number;
+  towardVisible: boolean;
   lanesToward: number;
+  oneWay: boolean;
   divided: boolean;
   notes: string;
 }
@@ -46,6 +51,7 @@ export function SiteEditor({
   initialPlan,
   siteId,
   hasSavedPhoto = false,
+  samplePhoto,
   sample = false,
 }: {
   initialName: string;
@@ -53,6 +59,8 @@ export function SiteEditor({
   /** Set for a saved site; absent for the sample and for a new site. */
   siteId?: string;
   hasSavedPhoto?: boolean;
+  /** The sample's bundled photo and its licence credit. */
+  samplePhoto?: { url: string; credit: string; href: string };
   sample?: boolean;
 }) {
   const router = useRouter();
@@ -63,7 +71,7 @@ export function SiteEditor({
   const [viewPhaseId, setViewPhaseId] = useState<string | null>(null);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(
-    hasSavedPhoto && siteId ? `/api/sites/${siteId}/photo` : null,
+    hasSavedPhoto && siteId ? `/api/sites/${siteId}/photo` : (samplePhoto?.url ?? null),
   );
   const [runMs, setRunMs] = useState(0);
   const [dirty, setDirty] = useState(!siteId);
@@ -88,24 +96,27 @@ export function SiteEditor({
         setReading({ busy: false, message: `Gemini did not see a road here. ${road.notes}`, error: true });
         return;
       }
-      const away = Math.max(1, road.lanesAway);
-      const toward = Math.max(1, road.lanesToward);
+      // Only what Gemini could see changes the form; a hidden side keeps its value.
+      const seenAway = road.awayVisible && road.lanesAway > 0;
+      const seenToward = road.towardVisible && road.lanesToward > 0;
       update((d) => {
         if (road.name) d.road.name = road.name;
-        d.road.lanes = { ab: away, ba: toward };
+        if (seenAway) d.road.lanes.ab = road.lanesAway;
+        if (seenToward) d.road.lanes.ba = road.lanesToward;
         // A one-way road: keep one lane for the model, but no traffic in it.
-        if (road.lanesToward === 0) d.demand.peakVph.ba = 0;
+        if (road.oneWay) d.demand.peakVph.ba = 0;
         for (const phase of d.phases) {
-          phase.closedLanes.ab = Math.min(phase.closedLanes.ab, away - 1);
-          phase.closedLanes.ba = Math.min(phase.closedLanes.ba, toward - 1);
+          phase.closedLanes.ab = Math.min(phase.closedLanes.ab, d.road.lanes.ab - 1);
+          phase.closedLanes.ba = Math.min(phase.closedLanes.ba, d.road.lanes.ba - 1);
         }
       });
+      const side = (seen: boolean, lanes: number) => (seen ? `${lanes} lane(s)` : "not visible, kept as it was");
       setReading({
         busy: false,
         message:
-          `Read from the photo: ${road.lanesAway} lane(s) away from the camera (A → B), ` +
-          `${road.lanesToward} toward it (B → A)${road.divided ? ", divided" : ""}. ${road.notes} ` +
-          "Check the road form before simulating.",
+          `Read from the photo: away from the camera (A → B) ${side(seenAway, road.lanesAway)}; ` +
+          `toward it (B → A) ${road.oneWay ? "none, one-way road" : side(seenToward, road.lanesToward)}` +
+          `${road.divided ? "; divided" : ""}. ${road.notes} Check the road form before simulating.`,
       });
     } catch (error) {
       setReading({
@@ -141,7 +152,13 @@ export function SiteEditor({
         const form = new FormData();
         form.set("name", sample ? `${name} (copy)` : name);
         form.set("plan", JSON.stringify(parsed.data));
-        if (photoFile) form.set("photo", photoFile);
+        if (photoFile) {
+          form.set("photo", photoFile);
+        } else if (samplePhoto && photoUrl === samplePhoto.url) {
+          // The sample's bundled photo goes with the copy, so it can be rendered.
+          const blob = await (await fetch(samplePhoto.url)).blob();
+          form.set("photo", new File([blob], "sample.jpg", { type: blob.type || "image/jpeg" }));
+        }
         const response = await fetch("/api/sites", { method: "POST", body: form });
         const body = await response.json();
         if (!response.ok) throw new Error(body.error ?? `Save failed (${response.status})`);
@@ -254,8 +271,18 @@ export function SiteEditor({
           </p>
         )}
         {photoUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element -- a local object URL or our own API
-          <img src={photoUrl} alt="Site photo" className="max-h-72 w-fit border border-neutral-300" />
+          <figure className="flex flex-col gap-1">
+            {/* eslint-disable-next-line @next/next/no-img-element -- a local object URL or our own API */}
+            <img src={photoUrl} alt="Site photo" className="max-h-72 w-fit border border-neutral-300" />
+            {samplePhoto && photoUrl === samplePhoto.url && (
+              <figcaption className="text-xs text-neutral-500">
+                Photo:{" "}
+                <a className="underline" href={samplePhoto.href} target="_blank" rel="noreferrer">
+                  {samplePhoto.credit}
+                </a>
+              </figcaption>
+            )}
+          </figure>
         ) : (
           <p className="text-sm text-neutral-500">
             No photo yet. Choose one and Gemini reads the lanes from it; A → B is traffic moving
@@ -525,10 +552,17 @@ export function SiteEditor({
                 with diversions
               </label>
             )}
-            <button disabled title="Generated video arrives in build step 5">
-              Render video (step 5)
-            </button>
           </div>
+          <RenderPanel
+            siteId={siteId}
+            unsaved={dirty}
+            phaseId={viewPhase.id}
+            prompt={buildRenderPrompt(plan, viewPhase, shownResult, Boolean(viewDiverted && viewResult?.withDiversions)).prompt}
+          />
+          <p className="text-xs text-neutral-500">
+            The video illustrates what the simulation measured; the numbers come from the simulation. The view
+            below is the simulation itself.
+          </p>
           <QueueView
             key={`${viewPhase.id}-${viewDiverted && viewResult?.withDiversions ? "d" : "n"}`}
             plan={plan}

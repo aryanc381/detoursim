@@ -1,0 +1,108 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+type Status = "none" | "rendering" | "ready" | "failed";
+
+/**
+ * The generated video for one phase: finds a clip already made for this
+ * exact prompt, or renders one on request. Rendering spends money, so it only
+ * ever happens on the button, for a saved site, and never twice per prompt.
+ */
+export function RenderPanel({
+  siteId,
+  unsaved,
+  phaseId,
+  prompt,
+}: {
+  siteId?: string;
+  unsaved: boolean;
+  phaseId: string;
+  prompt: string;
+}) {
+  const [state, setState] = useState<{ status: Status; renderId?: string; message?: string }>({
+    status: "none",
+  });
+  const [busy, setBusy] = useState(false);
+
+  // Look for a clip already made from this prompt.
+  useEffect(() => {
+    if (!siteId) return;
+    let cancelled = false;
+    fetch(`/api/sites/${siteId}/render`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phaseId, prompt, lookupOnly: true }),
+    })
+      .then((response) => response.json())
+      .then((body) => {
+        if (!cancelled) setState({ status: body.status ?? "none", renderId: body.renderId ?? undefined });
+      })
+      .catch(() => {
+        if (!cancelled) setState({ status: "none" });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [siteId, phaseId, prompt]);
+
+  const render = async () => {
+    if (!siteId) return;
+    setBusy(true);
+    setState({ status: "rendering", message: "Generating the video… this takes about a minute." });
+    try {
+      const response = await fetch(`/api/sites/${siteId}/render`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phaseId, prompt }),
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error ?? `Render failed (${response.status})`);
+      setState({
+        status: body.status,
+        renderId: body.renderId ?? undefined,
+        message: body.status === "rendering" ? "Already being generated; check back in a minute." : undefined,
+      });
+    } catch (error) {
+      setState({ status: "failed", message: error instanceof Error ? error.message : String(error) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const blocked = !siteId
+    ? "Save this as a site (with its photo) to generate a video of it."
+    : unsaved
+      ? "Save your changes first: the video is made from the saved photo."
+      : null;
+
+  return (
+    <div className="flex flex-col gap-2">
+      {state.status === "ready" && state.renderId ? (
+        <video
+          key={state.renderId}
+          src={`/api/renders/${state.renderId}`}
+          className="w-full max-w-3xl border border-neutral-300"
+          controls
+          autoPlay
+          muted
+          loop
+          playsInline
+        />
+      ) : (
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <button onClick={render} disabled={Boolean(blocked) || busy || state.status === "rendering"}>
+            {busy ? "Generating…" : "Generate video of this phase (about $0.56)"}
+          </button>
+          <span className={state.status === "failed" ? "text-red-700" : "text-neutral-600"}>
+            {blocked ?? state.message ?? ""}
+          </span>
+        </div>
+      )}
+      <details className="text-xs text-neutral-600">
+        <summary>Video prompt, built from the simulation</summary>
+        <pre className="whitespace-pre-wrap bg-neutral-50 p-2 border border-neutral-200">{prompt}</pre>
+      </details>
+    </div>
+  );
+}

@@ -86,3 +86,10 @@ export function blankPlan(): Plan {
     ],
   };
 }
+
+/** The sample's photo: a CC BY 4.0 image from Wikimedia Commons, shown with its credit. */
+export const SAMPLE_PHOTO = {
+  url: "/sample/ganeshkhind-metro-flyover.jpg",
+  credit: "“WIP of double decker Pune Metro Line 3 and Ganeshkhind Road flyover” by DesiBoy101, CC BY 4.0, via Wikimedia Commons",
+  href: "https://commons.wikimedia.org/wiki/File:WIP_of_double_decker_Pune_Metro_Line_3_and_Ganeshkhind_Road_flyover.jpg",
+};

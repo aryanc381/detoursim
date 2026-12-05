@@ -414,7 +414,7 @@ Notes from the docs:
 
 - Field names are **snake_case** (`mime_type`, `aspect_ratio`) in the REST body. `duration` is a string with an `s` suffix, `"3s"`–`"15s"` (default `"10s"`). `aspect_ratio` is `"16:9"` or `"9:16"`. `resolution` is `"360p"`, `"720p"` (the default), `"1080p"` or `"4k"`.
 - With one image, Omni treats it as the starting frame (`image_to_video`). The docs' own examples don't set the task explicitly.
-- The docs show the call returning synchronously with the video inline. If, when you first try it, the response comes back `in_progress` instead, poll `GET https://generativelanguage.googleapis.com/v1beta/interactions/{id}` with the same header every 10 s until `status` is `completed` or `failed`. **Check this first thing in step 4 with one curl call** before writing the route.
+- **Verified on 5 Dec 2026:** the call is synchronous. It returns HTTP 200 with `status: "completed"` and the MP4 inline (base64) in `steps[].content[]`, after a `thought` step. Timings: 4 s at 360p took 21 s (about 2 MB); 8 s at 720p took 45 s (6.75 MB). No polling needed. Neon's HTTP driver round-tripped 4, 12 and 24 MB `bytea` values intact, so clips are capped at 24 MB.
 - Cost at 720p, 8 s: about $0.56 per clip. Use `"360p"` while developing (about $0.18).
 
 ## 11. The page (`components/site-editor.tsx`)
@@ -529,7 +529,7 @@ Each step ends with something to show. Rough times assume about 5 hours.
 | 2 | `/sample` page: the editor without saving, the results table, the 2D view | 1 h 15 | The sample page works with the network off. Edit lanes, re-simulate, numbers change. **Demo-able from here.** |
 | 3 | Database: schema, `db:push`, the sites routes, Save and `/sites/[id]`, the list on `/` | 45 min | A site saves, reloads with the same results, and shows in the list. **Done.** |
 | 4 | Photo reader: `/api/read-photo`, "New site from photo" | 30 min | Uploading a road photo pre-fills the lane counts. **Done.** The reading also reports `isRoad`, so a non-road photo is refused, and lanes are named away from / toward the camera (A → B is away). |
-| 5 | Omni render: curl check first (§10.2), then the route, the button and the video | 45 min | One phase shows a generated clip; a second click reuses it. |
+| 5 | Omni render: curl check first (§10.2), then the route, the button and the video | 45 min | One phase shows a generated clip; a second click reuses it. **Done.** The browser builds the prompt (`lib/render-prompt.ts`) and first asks the server with `lookupOnly`, so an existing clip shows without spending. The sample's photo is a CC BY 4.0 Wikimedia Commons image of the Ganeshkhind Road metro and flyover work, credited on the page. |
 | 6 | Dockerfile, local `docker build`, `gcloud run deploy` | 30 min | The public URL serves the sample and a saved site. |
 
 If time runs short, drop from the bottom: deploy before render, so a rough-but-public step 5 never blocks step 6.
