@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { HoursField, NumberField, Section, TextField } from "@/components/fields";
+import { HoursField, NumberField, Station, TextField } from "@/components/fields";
 import { QueueView } from "@/components/queue-view";
 import { RenderPanel } from "@/components/render-panel";
 import { buildRenderPrompt } from "@/lib/render-prompt";
@@ -216,82 +216,101 @@ export function SiteEditor({
     viewResult && (viewDiverted && viewResult.withDiversions ? viewResult.withDiversions : viewResult.withoutDiversions);
 
   return (
-    <main className="mx-auto w-full max-w-5xl p-6 flex flex-col gap-5">
-      <header className="flex flex-col gap-1">
-        <Link href="/" className="text-sm text-blue-700 underline">
-          ← DetourSim
+    <main className="mx-auto flex w-full max-w-5xl flex-col px-5 pb-24 sm:px-8">
+      <header className="sticky top-0 z-10 -mx-5 mb-8 flex items-center gap-3 border-b border-rule bg-paper/90 px-5 py-3 backdrop-blur sm:-mx-8 sm:px-8">
+        <Link href="/" className="font-display text-xl tracking-[-0.01em] no-underline">
+          DetourSim
         </Link>
-        <div className="flex items-end gap-3">
-          <TextField
-            label="Site name"
-            value={name}
-            onChange={(value) => {
-              setName(value);
-              setDirty(true);
-            }}
-            width="w-96"
-          />
-          <button onClick={save} disabled={saving || (!dirty && !sample)} className="font-semibold">
-            {saving ? "Saving…" : siteId ? "Save" : sample ? "Save as a new site" : "Save site"}
-          </button>
-          <span className="text-sm text-neutral-600">
-            {saveMessage || (siteId && dirty ? "Unsaved changes" : "")}
-          </span>
-        </div>
-        {sample && (
-          <p className="text-sm text-neutral-600">
-            Sample site: edit anything and simulate. It is not saved unless you save it as a new site.
-          </p>
-        )}
+        <span className="ml-auto text-sm text-ink-soft" role="status">
+          {saveMessage || (siteId && dirty ? "Unsaved changes" : "")}
+        </span>
+        <button onClick={save} disabled={saving || (!dirty && !sample)} className="btn-pink">
+          {saving ? "Saving…" : siteId ? "Save" : sample ? "Save as a new site" : "Save site"}
+        </button>
       </header>
 
-      <Section title="1. Photo">
+      <div className="mb-12 flex flex-col gap-3">
+        <label className="sr-only" htmlFor="site-name">
+          Site name
+        </label>
         <input
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
+          id="site-name"
+          value={name}
+          placeholder="Name this site"
           onChange={(event) => {
-            const file = event.target.files?.[0] ?? null;
-            if (photoUrl?.startsWith("blob:")) URL.revokeObjectURL(photoUrl);
-            setPhotoFile(file);
-            setPhotoUrl(file ? URL.createObjectURL(file) : null);
-            if (file) {
-              setDirty(true);
-              void readRoad(file);
-            }
+            setName(event.target.value);
+            setDirty(true);
           }}
+          className="h-auto! w-full rounded-none! border-0! border-b-2! border-transparent! bg-transparent! px-0! font-display text-[clamp(2.25rem,6vw,4rem)]! leading-[1.05] tracking-[-0.025em] hover:border-rule! focus-visible:border-metro-pink! focus-visible:outline-none"
         />
-        {photoFile && (
-          <button className="w-fit text-sm" disabled={reading.busy} onClick={() => readRoad(photoFile)}>
-            Read the road again
-          </button>
+        {sample && (
+          <p className="max-w-[60ch] text-ink-soft">
+            A sample site to try things on. Change anything and simulate; nothing is kept unless you save it as a
+            new site.
+          </p>
         )}
+      </div>
+
+      <Station
+        step={1}
+        title="Photo of the site"
+        hint="Gemini reads the lanes from it. Traffic moving away from the camera is A → B."
+      >
+        <div className="flex flex-wrap items-center gap-3">
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            aria-label="Site photo"
+            onChange={(event) => {
+              const file = event.target.files?.[0] ?? null;
+              if (photoUrl?.startsWith("blob:")) URL.revokeObjectURL(photoUrl);
+              setPhotoFile(file);
+              setPhotoUrl(file ? URL.createObjectURL(file) : null);
+              if (file) {
+                setDirty(true);
+                void readRoad(file);
+              }
+            }}
+          />
+          {photoFile && (
+            <button className="btn-quiet" disabled={reading.busy} onClick={() => readRoad(photoFile)}>
+              Read the road again
+            </button>
+          )}
+        </div>
         {reading.message && (
-          <p className={`text-sm ${reading.error ? "text-red-700" : "text-blue-900 bg-blue-50 p-2 rounded"}`}>
+          <p
+            role="status"
+            className={`max-w-[70ch] rounded-xl border px-3 py-2 text-sm ${
+              reading.error ? "border-danger/40 bg-white text-danger" : "border-sky bg-sky-soft"
+            }`}
+          >
             {reading.message}
           </p>
         )}
         {photoUrl ? (
-          <figure className="flex flex-col gap-1">
+          <figure className="flex flex-col gap-2">
             {/* eslint-disable-next-line @next/next/no-img-element -- a local object URL or our own API */}
-            <img src={photoUrl} alt="Site photo" className="max-h-72 w-fit border border-neutral-300" />
+            <img
+              src={photoUrl}
+              alt="The site"
+              className="max-h-80 w-fit max-w-full rounded-2xl border border-ink object-cover shadow-hard"
+            />
             {samplePhoto && photoUrl === samplePhoto.url && (
-              <figcaption className="text-xs text-neutral-500">
+              <figcaption className="text-xs text-ink-soft">
                 Photo:{" "}
-                <a className="underline" href={samplePhoto.href} target="_blank" rel="noreferrer">
+                <a className="underline underline-offset-2" href={samplePhoto.href} target="_blank" rel="noreferrer">
                   {samplePhoto.credit}
                 </a>
               </figcaption>
             )}
           </figure>
         ) : (
-          <p className="text-sm text-neutral-500">
-            No photo yet. Choose one and Gemini reads the lanes from it; A → B is traffic moving
-            away from the camera.
-          </p>
+          <p className="text-sm text-ink-soft">No photo yet. You can also fill in the road by hand below.</p>
         )}
-      </Section>
+      </Station>
 
-      <Section title="2. Road at the work zone">
+      <Station step={2} title="Road at the work zone">
         <div className="flex flex-wrap gap-3">
           <TextField label="Road" value={plan.road.name} onChange={(v) => update((d) => void (d.road.name = v))} width="w-72" />
           <TextField label="Place A" value={plan.road.fromName} onChange={(v) => update((d) => void (d.road.fromName = v))} width="w-40" />
@@ -312,17 +331,22 @@ export function SiteEditor({
           <NumberField label="Work zone length (km)" value={plan.road.lengthKm} step={0.1} min={0.1} width="w-36" onChange={(v) => update((d) => void (d.road.lengthKm = v))} />
           <NumberField label="Free-flow speed (km/h)" value={plan.road.speedKph} min={5} width="w-36" onChange={(v) => update((d) => void (d.road.speedKph = v))} />
         </div>
-      </Section>
+      </Station>
 
-      <Section title="3. Alternate routes">
+      <Station
+        step={3}
+        title="Alternate routes"
+        hint="Where diverted traffic can go. Each route carries its own traffic too, which diversions slow down."
+      >
         {plan.altRoutes.map((route, r) => (
-          <div key={route.id} className="flex flex-wrap items-end gap-3">
+          <div key={route.id} className="flex flex-wrap items-end gap-3 border-l-[6px] border-line-blue pl-4">
             <TextField label="Name" value={route.name} onChange={(v) => update((d) => void (d.altRoutes[r].name = v))} width="w-48" />
             <NumberField label="Length (km)" value={route.lengthKm} step={0.1} onChange={(v) => update((d) => void (d.altRoutes[r].lengthKm = v))} />
-            <NumberField label="Lanes each way" value={route.lanes} min={1} max={5} width="w-24" onChange={(v) => update((d) => void (d.altRoutes[r].lanes = v))} />
+            <NumberField label="Lanes each way" value={route.lanes} min={1} max={5} width="w-28" onChange={(v) => update((d) => void (d.altRoutes[r].lanes = v))} />
             <NumberField label="Speed (km/h)" value={route.speedKph} onChange={(v) => update((d) => void (d.altRoutes[r].speedKph = v))} />
-            <NumberField label="Own traffic at peak (veh/h)" value={route.backgroundPeakVph} step={100} width="w-44" onChange={(v) => update((d) => void (d.altRoutes[r].backgroundPeakVph = v))} />
+            <NumberField label="Own traffic at peak (veh/h)" value={route.backgroundPeakVph} step={100} width="w-48" onChange={(v) => update((d) => void (d.altRoutes[r].backgroundPeakVph = v))} />
             <button
+              className="btn-quiet"
               onClick={() =>
                 update((d) => {
                   d.altRoutes.splice(r, 1);
@@ -352,12 +376,12 @@ export function SiteEditor({
               )
             }
           >
-            + Alternate route
+            Add an alternate route
           </button>
         )}
-      </Section>
+      </Station>
 
-      <Section title="4. Traffic">
+      <Station step={4} title="Traffic" hint="A typical weekday, peaking at 09:00–10:00 and 18:00–19:00.">
         <div className="flex flex-wrap gap-3">
           {DIRECTIONS.map((direction) => (
             <NumberField
@@ -365,36 +389,39 @@ export function SiteEditor({
               label={`Peak hour, ${directionName(direction)} (veh/h)`}
               value={plan.demand.peakVph[direction]}
               step={100}
-              width="w-52"
+              width="w-56"
               onChange={(v) => update((d) => void (d.demand.peakVph[direction] = v))}
             />
           ))}
+        </div>
+        <div className="flex flex-wrap gap-3">
           {VEHICLE_CLASSES.map((vehicleClass) => (
             <NumberField
               key={vehicleClass}
               label={`${CLASS_NAMES[vehicleClass]} (%)`}
               value={Math.round(plan.demand.mix[vehicleClass] * 1000) / 10}
               step={1}
-              width="w-24"
+              width="w-28"
               onChange={(v) => update((d) => void (d.demand.mix[vehicleClass] = v / 100))}
             />
           ))}
         </div>
-        <p className="text-xs text-neutral-500">
-          Traffic follows a typical weekday: peaks at 09:00–10:00 and 18:00–19:00.
-        </p>
-      </Section>
+      </Station>
 
-      <Section title="5. Construction phases">
+      <Station
+        step={5}
+        title="Construction phases"
+        hint="Each phase closes lanes during its work hours. Diversions send some traffic down an alternate route."
+      >
         {plan.phases.map((phase, p) => (
-          <div key={phase.id} className="flex flex-col gap-2 border border-neutral-300 rounded p-3">
+          <div key={phase.id} className="flex flex-col gap-4 rounded-2xl border border-ink bg-card p-4 shadow-hard-sm sm:p-5">
             <div className="flex flex-wrap items-end gap-3">
               <TextField label="Phase" value={phase.name} onChange={(v) => update((d) => void (d.phases[p].name = v))} width="w-80" />
               {DIRECTIONS.map((direction) => (
-                <label key={direction} className="flex flex-col text-xs gap-0.5">
-                  <span className="text-neutral-600">Lanes closed, {directionName(direction)}</span>
+                <label key={direction} className="flex flex-col gap-1">
+                  <span className="text-[13px] font-medium text-ink-soft">Lanes closed, {directionName(direction)}</span>
                   <select
-                    className="text-sm w-fit"
+                    className="w-fit"
                     value={phase.closedLanes[direction]}
                     onChange={(event) => update((d) => void (d.phases[p].closedLanes[direction] = Number(event.target.value)))}
                   >
@@ -407,18 +434,23 @@ export function SiteEditor({
                 </label>
               ))}
               <HoursField label="Work hours" value={phase.hours} onChange={(v) => update((d) => void (d.phases[p].hours = v))} />
-              <button onClick={() => update((d) => void d.phases.splice(p, 1))}>Remove phase</button>
+              <button className="btn-quiet ml-auto" onClick={() => update((d) => void d.phases.splice(p, 1))}>
+                Remove phase
+              </button>
             </div>
 
-            <div className="flex flex-col gap-2 pl-4 border-l-2 border-neutral-200">
-              <span className="text-sm font-medium">Diversions</span>
+            <div className="flex flex-col gap-3 border-l-[6px] border-line-blue pl-4">
+              <h3 className="text-sm font-semibold text-line-blue">Diversions</h3>
+              {phase.diversions.length === 0 && (
+                <p className="text-sm text-ink-soft">None: all traffic stays on {plan.road.name || "the road"}.</p>
+              )}
               {phase.diversions.map((rule, r) => (
-                <div key={rule.id} className="flex flex-wrap items-end gap-3 text-sm">
-                  <div className="flex flex-col text-xs gap-0.5">
-                    <span className="text-neutral-600">Send</span>
-                    <div className="flex gap-2 text-sm">
+                <div key={rule.id} className="flex flex-wrap items-end gap-3 rounded-xl bg-sky-soft p-3 text-sm">
+                  <fieldset className="flex flex-col gap-1">
+                    <legend className="mb-1 text-[13px] font-medium text-ink-soft">Send</legend>
+                    <div className="flex h-9 flex-wrap items-center gap-3">
                       {VEHICLE_CLASSES.map((vehicleClass) => (
-                        <label key={vehicleClass} className="flex items-center gap-1">
+                        <label key={vehicleClass} className="flex items-center gap-1.5">
                           <input
                             type="checkbox"
                             checked={rule.classes.includes(vehicleClass)}
@@ -435,12 +467,11 @@ export function SiteEditor({
                         </label>
                       ))}
                     </div>
-                  </div>
+                  </fieldset>
                   <NumberField label="Share (%)" value={Math.round(rule.share * 100)} min={0} max={100} onChange={(v) => update((d) => void (d.phases[p].diversions[r].share = v / 100))} />
-                  <label className="flex flex-col text-xs gap-0.5">
-                    <span className="text-neutral-600">Via</span>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-[13px] font-medium text-ink-soft">Via</span>
                     <select
-                      className="text-sm"
                       value={rule.altRouteId}
                       onChange={(event) => update((d) => void (d.phases[p].diversions[r].altRouteId = event.target.value))}
                     >
@@ -451,11 +482,11 @@ export function SiteEditor({
                       ))}
                     </select>
                   </label>
-                  <div className="flex flex-col text-xs gap-0.5">
-                    <span className="text-neutral-600">Traffic going</span>
-                    <div className="flex gap-2 text-sm">
+                  <fieldset className="flex flex-col gap-1">
+                    <legend className="mb-1 text-[13px] font-medium text-ink-soft">Traffic going</legend>
+                    <div className="flex h-9 flex-wrap items-center gap-3">
                       {DIRECTIONS.map((direction) => (
-                        <label key={direction} className="flex items-center gap-1">
+                        <label key={direction} className="flex items-center gap-1.5">
                           <input
                             type="checkbox"
                             checked={rule.directions.includes(direction)}
@@ -472,14 +503,16 @@ export function SiteEditor({
                         </label>
                       ))}
                     </div>
-                  </div>
+                  </fieldset>
                   <HoursField label="When" value={rule.hours} onChange={(v) => update((d) => void (d.phases[p].diversions[r].hours = v))} />
-                  <button onClick={() => update((d) => void d.phases[p].diversions.splice(r, 1))}>Remove</button>
+                  <button className="btn-quiet" onClick={() => update((d) => void d.phases[p].diversions.splice(r, 1))}>
+                    Remove
+                  </button>
                 </div>
               ))}
               {plan.altRoutes.length > 0 ? (
                 <button
-                  className="w-fit text-sm"
+                  className="w-fit"
                   onClick={() =>
                     update((d) =>
                       void d.phases[p].diversions.push({
@@ -493,10 +526,10 @@ export function SiteEditor({
                     )
                   }
                 >
-                  + Diversion
+                  Add a diversion
                 </button>
               ) : (
-                <span className="text-xs text-neutral-500">Add an alternate route to divert traffic.</span>
+                <p className="text-sm text-ink-soft">Add an alternate route in step 3 to divert traffic.</p>
               )}
             </div>
           </div>
@@ -515,31 +548,44 @@ export function SiteEditor({
             )
           }
         >
-          + Phase
+          Add a phase
         </button>
-      </Section>
+      </Station>
 
-      <Section title="6. Simulate">
-        <div className="flex items-center gap-3">
-          <button className="w-fit font-semibold bg-blue-50!" onClick={simulate}>
+      <Station
+        step={6}
+        title="Simulate a weekday"
+        hint="Every phase runs against the same day of traffic with no construction, vehicle by vehicle."
+      >
+        <div className="flex flex-wrap items-center gap-4">
+          <button className="btn-pink btn-lg w-fit" onClick={simulate}>
             Simulate a weekday
           </button>
-          {comparison && <span className="text-xs text-neutral-500">{1 + comparison.phases.length + comparison.phases.filter((p) => p.withDiversions).length} runs in {runMs} ms</span>}
+          {comparison && (
+            <span className="text-sm text-ink-soft">
+              {1 + comparison.phases.length + comparison.phases.filter((p) => p.withDiversions).length} runs in{" "}
+              {runMs} ms
+            </span>
+          )}
         </div>
         {issues.length > 0 && (
-          <ul className="text-sm text-red-700 list-disc pl-6">
+          <ul className="list-disc rounded-xl border border-danger/40 bg-white py-2 pr-3 pl-8 text-sm text-danger">
             {issues.map((issue) => (
               <li key={issue}>{issue}</li>
             ))}
           </ul>
         )}
         {comparison && <ResultsTable plan={plan} comparison={comparison} />}
-      </Section>
+      </Station>
 
       {comparison && viewPhase && shownResult && (
-        <Section title="7. See it">
-          <div className="flex flex-wrap items-center gap-3 text-sm">
-            <select value={viewPhaseId ?? ""} onChange={(event) => setViewPhaseId(event.target.value)}>
+        <Station step={7} title="See it">
+          <div className="flex flex-wrap items-center gap-4 text-sm">
+            <select
+              aria-label="Phase to show"
+              value={viewPhaseId ?? ""}
+              onChange={(event) => setViewPhaseId(event.target.value)}
+            >
               {plan.phases.map((phase) => (
                 <option key={phase.id} value={phase.id}>
                   {phase.name}
@@ -547,9 +593,9 @@ export function SiteEditor({
               ))}
             </select>
             {viewResult?.withDiversions && (
-              <label className="flex items-center gap-1">
+              <label className="flex items-center gap-1.5">
                 <input type="checkbox" checked={viewDiverted} onChange={(event) => setViewDiverted(event.target.checked)} />
-                with diversions
+                With its diversions
               </label>
             )}
           </div>
@@ -559,9 +605,10 @@ export function SiteEditor({
             phaseId={viewPhase.id}
             prompt={buildRenderPrompt(plan, viewPhase, shownResult, Boolean(viewDiverted && viewResult?.withDiversions)).prompt}
           />
-          <p className="text-xs text-neutral-500">
-            The video illustrates what the simulation measured; the numbers come from the simulation. The view
-            below is the simulation itself.
+          <h3 className="mt-4 font-display text-xl">The simulation, minute by minute</h3>
+          <p className="max-w-[62ch] text-sm text-ink-soft">
+            The video above illustrates the numbers; this view is the simulation itself. Pink is the closed work zone,
+            light dots are queued vehicles.
           </p>
           <QueueView
             key={`${viewPhase.id}-${viewDiverted && viewResult?.withDiversions ? "d" : "n"}`}
@@ -569,7 +616,7 @@ export function SiteEditor({
             phase={viewPhase}
             result={shownResult}
           />
-        </Section>
+        </Station>
       )}
     </main>
   );

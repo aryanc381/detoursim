@@ -2,7 +2,9 @@
 
 import { ALL_DAY, type WorkHours } from "@/lib/plan";
 
-/** Small form controls the editor repeats. Plain HTML, no styling effort. */
+/** The form controls the editor repeats. Their look comes from globals.css. */
+
+const labelText = "text-[13px] font-medium text-ink-soft";
 
 export function NumberField({
   label,
@@ -11,7 +13,7 @@ export function NumberField({
   min,
   max,
   step,
-  width = "w-20",
+  width = "w-24",
 }: {
   label: string;
   value: number;
@@ -22,11 +24,11 @@ export function NumberField({
   width?: string;
 }) {
   return (
-    <label className="flex flex-col text-xs gap-0.5">
-      <span className="text-neutral-600">{label}</span>
+    <label className="flex flex-col gap-1">
+      <span className={labelText}>{label}</span>
       <input
         type="number"
-        className={`${width} text-sm`}
+        className={width}
         value={Number.isNaN(value) ? "" : value}
         min={min}
         max={max}
@@ -49,13 +51,9 @@ export function TextField({
   width?: string;
 }) {
   return (
-    <label className="flex flex-col text-xs gap-0.5">
-      <span className="text-neutral-600">{label}</span>
-      <input
-        className={`${width} text-sm`}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      />
+    <label className="flex flex-col gap-1">
+      <span className={labelText}>{label}</span>
+      <input className={width} value={value} onChange={(event) => onChange(event.target.value)} />
     </label>
   );
 }
@@ -73,20 +71,21 @@ export function HoursField({
 }) {
   const allDay = value.start === 0 && value.end === 24;
   return (
-    <div className="flex flex-col text-xs gap-0.5">
-      <span className="text-neutral-600">{label}</span>
-      <div className="flex items-center gap-1 text-sm">
-        <label className="flex items-center gap-1">
+    <div className="flex flex-col gap-1">
+      <span className={labelText}>{label}</span>
+      <div className="flex h-9 items-center gap-2 text-sm">
+        <label className="flex items-center gap-1.5">
           <input
             type="checkbox"
             checked={allDay}
             onChange={(event) => onChange(event.target.checked ? ALL_DAY : { start: 8, end: 20 })}
           />
-          all day
+          All day
         </label>
         {!allDay && (
           <>
             <select
+              aria-label={`${label} from`}
               value={value.start}
               onChange={(event) => onChange({ ...value, start: Number(event.target.value) })}
             >
@@ -96,8 +95,9 @@ export function HoursField({
                 </option>
               ))}
             </select>
-            to
+            <span className="text-ink-soft">to</span>
             <select
+              aria-label={`${label} until`}
               value={value.end}
               onChange={(event) => onChange({ ...value, end: Number(event.target.value) })}
             >
@@ -114,11 +114,28 @@ export function HoursField({
   );
 }
 
-export function Section({ title, children }: { title: string; children: React.ReactNode }) {
+/** One step of the editor: a station on the metro line down the page. */
+export function Station({
+  step,
+  title,
+  hint,
+  children,
+}: {
+  step: number;
+  title: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
   return (
-    <section className="flex flex-col gap-2 border-t border-neutral-300 pt-3">
-      <h2 className="text-lg font-semibold">{title}</h2>
-      {children}
+    <section className="station" aria-labelledby={`step-${step}`}>
+      <span className="station-stop" aria-hidden>
+        {step}
+      </span>
+      <h2 id={`step-${step}`} className="font-display text-[1.75rem] leading-tight tracking-[-0.01em]">
+        {title}
+      </h2>
+      {hint && <p className="mt-1 max-w-[62ch] text-sm text-ink-soft">{hint}</p>}
+      <div className="mt-4 flex flex-col gap-3">{children}</div>
     </section>
   );
 }

@@ -8,7 +8,7 @@ import { sites } from "@/lib/db/schema";
 
 export default function SitePage({ params }: PageProps<"/sites/[id]">) {
   return (
-    <Suspense fallback={<p className="p-6 text-sm text-neutral-500">Loading site…</p>}>
+    <Suspense fallback={<p className="p-8 text-sm text-ink-soft">Loading site…</p>}>
       <SiteLoader params={params} />
     </Suspense>
   );

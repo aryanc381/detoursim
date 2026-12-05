@@ -3,7 +3,11 @@
 import type { Plan } from "@/lib/plan";
 import type { Comparison, RunResult } from "@/lib/sim/simulate";
 
-/** One row per plan: the baseline, each phase, and each phase with its diversions. */
+/**
+ * One row per plan: the baseline, each phase, and each phase with its
+ * diversions. Drawn as a station display board: navy, with the number that
+ * decides a plan, extra commuter-hours, in metro pink.
+ */
 export function ResultsTable({ plan, comparison }: { plan: Plan; comparison: Comparison }) {
   const directionName = (r: RunResult) =>
     r.worstQueueDirection === "ab"
@@ -12,70 +16,81 @@ export function ResultsTable({ plan, comparison }: { plan: Plan; comparison: Com
   const routeName = (id: string) => plan.altRoutes.find((route) => route.id === id)?.name ?? id;
 
   const rows: { label: string; result: RunResult; baseline?: boolean; diverted?: boolean }[] = [
-    { label: "No construction (baseline)", result: comparison.baseline, baseline: true },
+    { label: "No construction", result: comparison.baseline, baseline: true },
   ];
   for (const phase of comparison.phases) {
     const name = plan.phases.find((p) => p.id === phase.phaseId)?.name ?? phase.phaseId;
     rows.push({ label: name, result: phase.withoutDiversions });
     if (phase.withDiversions) {
-      rows.push({ label: `${name} + diversions`, result: phase.withDiversions, diverted: true });
+      rows.push({ label: "with its diversions", result: phase.withDiversions, diverted: true });
     }
   }
 
+  const cell = "px-4 py-3 align-top";
+  const number = `${cell} text-right tabular-nums`;
+
   return (
-    <div className="overflow-x-auto">
-      <table className="text-sm border-collapse">
-        <thead>
-          <tr className="text-left bg-neutral-100">
-            {[
-              "Plan",
-              "Extra delay (min / vehicle)",
-              "Worst queue",
-              "Extra commuter-hours / day",
-              "Vehicles diverted",
-              "Alternate routes slower by (worst hour)",
-            ].map((heading) => (
-              <th key={heading} className="border border-neutral-300 px-2 py-1 font-medium">
-                {heading}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(({ label, result, baseline, diverted }) => (
-            <tr key={label} className={baseline ? "text-neutral-500" : ""}>
-              <td className={`border border-neutral-300 px-2 py-1 ${diverted ? "pl-6" : ""}`}>
-                {label}
-              </td>
-              <td className="border border-neutral-300 px-2 py-1 text-right">
-                {baseline ? "—" : result.avgExtraDelayMin.toFixed(2)}
-              </td>
-              <td className="border border-neutral-300 px-2 py-1">
-                {result.worstQueueM < 1
-                  ? "none"
-                  : `${Math.round(result.worstQueueM).toLocaleString("en-IN")} m at ${result.worstQueueAt}, ${directionName(result)}`}
-              </td>
-              <td className="border border-neutral-300 px-2 py-1 text-right font-medium">
-                {baseline ? "—" : Math.round(result.extraCommuterHours).toLocaleString("en-IN")}
-              </td>
-              <td className="border border-neutral-300 px-2 py-1 text-right">
-                {result.diverted ? result.diverted.toLocaleString("en-IN") : "—"}
-              </td>
-              <td className="border border-neutral-300 px-2 py-1">
-                {result.diverted
-                  ? result.altRoutes
-                      .filter((route) => route.peakExtraMin >= 0.05)
-                      .map((route) => `${routeName(route.id)} +${route.peakExtraMin.toFixed(1)} min`)
-                      .join(", ") || "no change"
-                  : "—"}
-              </td>
+    <div className="flex flex-col gap-2">
+      <div className="overflow-x-auto rounded-[22px] border border-ink bg-ink text-paper shadow-[4px_4px_0_0_var(--metro-pink)]">
+        <table className="w-full min-w-[760px] border-collapse text-sm">
+          <thead>
+            <tr className="border-b border-white/15 text-left text-[13px] text-sky">
+              <th className={`${cell} font-medium`}>Plan</th>
+              <th className={`${cell} text-right font-medium`}>Extra commuter-hours a day</th>
+              <th className={`${cell} text-right font-medium`}>Extra delay per vehicle</th>
+              <th className={`${cell} font-medium`}>Worst queue</th>
+              <th className={`${cell} text-right font-medium`}>Vehicles diverted</th>
+              <th className={`${cell} font-medium`}>Alternate routes, worst hour</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="text-xs text-neutral-500 mt-1">
-        One simulated weekday, the same traffic for every plan. {comparison.baseline.vehicles.toLocaleString("en-IN")} vehicles
-        pass the site. Traffic volumes and the hourly profile are assumptions, not counts.
+          </thead>
+          <tbody>
+            {rows.map(({ label, result, baseline, diverted }, i) => (
+              <tr
+                key={`${i}-${label}`}
+                className={`${diverted ? "" : "border-t border-white/10"} ${baseline ? "text-paper/55" : ""}`}
+              >
+                <td className={`${cell} ${diverted ? "pl-9 text-sky" : "font-medium"}`}>
+                  {diverted && (
+                    <span aria-hidden className="mr-2 inline-block h-2.5 w-2.5 rounded-full bg-line-blue align-middle" />
+                  )}
+                  {label}
+                </td>
+                <td className={`${number} text-lg font-semibold ${baseline ? "" : "text-metro-pink"}`}>
+                  {baseline ? "—" : Math.round(result.extraCommuterHours).toLocaleString("en-IN")}
+                </td>
+                <td className={number}>{baseline ? "—" : `${result.avgExtraDelayMin.toFixed(2)} min`}</td>
+                <td className={cell}>
+                  {result.worstQueueM < 1 ? (
+                    "None"
+                  ) : (
+                    <>
+                      <span className="font-semibold whitespace-nowrap tabular-nums">
+                        {Math.round(result.worstQueueM).toLocaleString("en-IN")} m
+                      </span>{" "}
+                      <span className="text-paper/70">
+                        at {result.worstQueueAt}, {directionName(result)}
+                      </span>
+                    </>
+                  )}
+                </td>
+                <td className={number}>{result.diverted ? result.diverted.toLocaleString("en-IN") : "—"}</td>
+                <td className={cell}>
+                  {result.diverted
+                    ? result.altRoutes
+                        .filter((route) => route.peakExtraMin >= 0.05)
+                        .map((route) => `${routeName(route.id)} +${route.peakExtraMin.toFixed(1)} min`)
+                        .join(", ") || "No slower"
+                    : "—"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="max-w-[70ch] text-xs text-ink-soft">
+        One simulated weekday with the same traffic for every plan:{" "}
+        {comparison.baseline.vehicles.toLocaleString("en-IN")} vehicles pass the site. Traffic volumes and the hourly
+        profile are assumptions, not counts.
       </p>
     </div>
   );

@@ -54,7 +54,7 @@ export function QueueView({ plan, phase, result }: { plan: Plan; phase: Phase; r
     const context = canvas.current?.getContext("2d");
     if (!context) return;
     context.clearRect(0, 0, WIDTH, HEIGHT);
-    context.fillStyle = "#e5e5e5";
+    context.fillStyle = "#e6eeff";
     context.fillRect(0, 0, WIDTH, HEIGHT);
 
     const drawDirection = (direction: "ab" | "ba", top: number) => {
@@ -62,9 +62,9 @@ export function QueueView({ plan, phase, result }: { plan: Plan; phase: Phase; r
       const closed = working ? phase.closedLanes[direction] : 0;
       const height = lanes * LANE;
       // Asphalt and lane lines.
-      context.fillStyle = "#404040";
+      context.fillStyle = "#141b3c";
       context.fillRect(0, top, WIDTH, height);
-      context.strokeStyle = "#d4d4d4";
+      context.strokeStyle = "#4a5275";
       context.setLineDash([12, 10]);
       for (let lane = 1; lane < lanes; lane++) {
         context.beginPath();
@@ -79,9 +79,9 @@ export function QueueView({ plan, phase, result }: { plan: Plan; phase: Phase; r
       const zoneX = direction === "ab" ? barricadeX : barricadeX - WORK_ZONE;
       for (let lane = 0; lane < closed; lane++) {
         const laneTop = direction === "ab" ? top + height - (lane + 1) * LANE : top + lane * LANE;
-        context.fillStyle = "#f97316";
+        context.fillStyle = "#ff9cc6";
         context.fillRect(zoneX, laneTop, WORK_ZONE, LANE);
-        context.strokeStyle = "#ffffff";
+        context.strokeStyle = "#d81b72";
         for (let x = zoneX; x < zoneX + WORK_ZONE; x += 10) {
           context.beginPath();
           context.moveTo(x, laneTop + LANE);
@@ -94,7 +94,7 @@ export function QueueView({ plan, phase, result }: { plan: Plan; phase: Phase; r
       const queueM = result.queueByMinute[direction][minute] ?? 0;
       const length = Math.min(barricadeX, queueM / metresPerPixel);
       const openLanes = lanes - closed;
-      context.fillStyle = "#facc15";
+      context.fillStyle = "#f3f5fc";
       for (let lane = 0; lane < openLanes; lane++) {
         const laneTop = direction === "ab" ? top + lane * LANE : top + height - (lane + 1) * LANE;
         for (let d = 4; d < length; d += 9) {
@@ -106,8 +106,8 @@ export function QueueView({ plan, phase, result }: { plan: Plan; phase: Phase; r
       }
 
       // Labels.
-      context.fillStyle = "#171717";
-      context.font = "12px system-ui, sans-serif";
+      context.fillStyle = "#141b3c";
+      context.font = "500 12px \"Inter Variable\", system-ui, sans-serif";
       const name =
         direction === "ab"
           ? `${plan.road.fromName} → ${plan.road.toName}`
@@ -122,8 +122,8 @@ export function QueueView({ plan, phase, result }: { plan: Plan; phase: Phase; r
     drawDirection("ab", 60);
     drawDirection("ba", 60 + plan.road.lanes.ab * LANE + 70);
 
-    context.fillStyle = "#171717";
-    context.font = "bold 14px system-ui, sans-serif";
+    context.fillStyle = "#141b3c";
+    context.font = "600 14px \"Inter Variable\", system-ui, sans-serif";
     context.fillText(`${clock(minute)} · ${working ? "work under way" : "no work, all lanes open"}`, 8, 22);
   }, [plan, phase, result, minute, working, metresPerPixel]);
 
@@ -133,7 +133,7 @@ export function QueueView({ plan, phase, result }: { plan: Plan; phase: Phase; r
         ref={canvas}
         width={WIDTH}
         height={HEIGHT}
-        className="border border-neutral-300 max-w-full"
+        className="max-w-full rounded-2xl border border-ink"
       />
       <div className="flex items-center gap-3 text-sm">
         <button
@@ -155,7 +155,7 @@ export function QueueView({ plan, phase, result }: { plan: Plan; phase: Phase; r
             setMinute(Number(event.target.value));
           }}
         />
-        <span className="font-mono w-12">{clock(minute)}</span>
+        <span className="w-12 font-semibold tabular-nums">{clock(minute)}</span>
       </div>
     </div>
   );

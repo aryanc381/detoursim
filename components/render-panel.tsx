@@ -82,7 +82,7 @@ export function RenderPanel({
         <video
           key={state.renderId}
           src={`/api/renders/${state.renderId}`}
-          className="w-full max-w-3xl border border-neutral-300"
+          className="w-full max-w-3xl rounded-2xl border border-ink shadow-hard"
           controls
           autoPlay
           muted
@@ -91,17 +91,17 @@ export function RenderPanel({
         />
       ) : (
         <div className="flex flex-wrap items-center gap-3 text-sm">
-          <button onClick={render} disabled={Boolean(blocked) || busy || state.status === "rendering"}>
+          <button className="btn-ink" onClick={render} disabled={Boolean(blocked) || busy || state.status === "rendering"}>
             {busy ? "Generating…" : "Generate video of this phase (about $0.56)"}
           </button>
-          <span className={state.status === "failed" ? "text-red-700" : "text-neutral-600"}>
+          <span className={state.status === "failed" ? "text-danger" : "text-ink-soft"}>
             {blocked ?? state.message ?? ""}
           </span>
         </div>
       )}
-      <details className="text-xs text-neutral-600">
-        <summary>Video prompt, built from the simulation</summary>
-        <pre className="whitespace-pre-wrap bg-neutral-50 p-2 border border-neutral-200">{prompt}</pre>
+      <details className="text-xs text-ink-soft">
+        <summary className="w-fit cursor-pointer">The video prompt, written from the simulation</summary>
+        <pre className="mt-2 max-w-3xl rounded-xl border border-rule bg-card p-3 whitespace-pre-wrap">{prompt}</pre>
       </details>
     </div>
   );
