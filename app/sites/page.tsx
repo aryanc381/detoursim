@@ -13,9 +13,12 @@ export default function SitesPage() {
     <main className="mx-auto flex w-full max-w-5xl flex-col px-5 pb-16 sm:px-8">
       <header className="-mx-5 flex items-center gap-4 border-b border-rule px-5 py-3 sm:-mx-8 sm:px-8">
         <span className="font-display text-xl tracking-[-0.01em]">DetourSim</span>
+        {/* Walking a site with Genie 4 is switched off for now; the /walk page still exists.
         <Link href="/walk" className="ml-auto text-sm font-semibold underline-offset-4 hover:underline">
           <T>Walk a site</T>
         </Link>
+        */}
+        <div className="ml-auto" />
         <LanguageToggle />
         <Link href={stepHref("new", "photo")} className="btn btn-pink">
           <T>New site</T>

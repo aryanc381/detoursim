@@ -6,3 +6,4 @@ node_modules
 scripts
 docs
 *.log
+brag-output*

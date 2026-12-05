@@ -493,6 +493,10 @@ function VideoStep() {
         {t("The video above illustrates the numbers; this view is the simulation itself. Pink is the closed work zone, light dots are queued vehicles.")}
       </p>
       <QueueView key={`${viewPhase.id}-${diverted ? "d" : "n"}`} plan={plan} phase={viewPhase} result={shownResult} />
+      {/* The results and Gemini's suggestions beside the simulation: apply one and watch it above. */}
+      <h2 className="mt-6 font-display text-xl">{t("Results of a weekday")}</h2>
+      <ResultsTable plan={plan} comparison={outcome.comparison} />
+      <Suggestions />
     </>
   );
 }
