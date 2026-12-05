@@ -12,7 +12,10 @@ export default function SitesPage() {
     <main className="mx-auto flex w-full max-w-5xl flex-col px-5 pb-16 sm:px-8">
       <header className="-mx-5 flex items-center gap-4 border-b border-rule px-5 py-3 sm:-mx-8 sm:px-8">
         <span className="font-display text-xl tracking-[-0.01em]">DetourSim</span>
-        <Link href={stepHref("new", "photo")} className="btn btn-pink ml-auto">
+        <Link href="/walk" className="ml-auto text-sm font-semibold underline-offset-4 hover:underline">
+          Walk a site
+        </Link>
+        <Link href={stepHref("new", "photo")} className="btn btn-pink">
           New site
         </Link>
       </header>

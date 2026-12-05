@@ -277,6 +277,27 @@
       white-space: nowrap;
     }
   }
+
+  /* Walk: the on-screen keys, a keycap that sinks and turns pink while held. */
+  .walk-key {
+    height: 2.75rem;
+    border-radius: 12px;
+    padding: 0;
+    font-size: 1rem;
+    font-weight: 700;
+    box-shadow: var(--shadow-hard-sm);
+    touch-action: none;
+  }
+  .walk-key:not(:disabled):hover {
+    transform: none;
+    box-shadow: var(--shadow-hard-sm);
+  }
+  .walk-key-held,
+  .walk-key-held:not(:disabled):hover {
+    background: var(--metro-pink);
+    transform: translate(2px, 2px);
+    box-shadow: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
