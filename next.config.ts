@@ -8,11 +8,11 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ["127.0.0.1", "192.168.1.102"],
   cacheComponents: true,
   partialPrefetching: true,
-  // No landing page: the app opens on the first step of a new site. The old
+  // No landing page: the app opens on the sample site, first step. The old
   // one-page editor URLs land on the first step of the same site.
   async redirects() {
     return [
-      { source: "/", destination: "/sites/new/photo", permanent: false },
+      { source: "/", destination: "/sites/sample/photo", permanent: false },
       { source: "/new", destination: "/sites/new/photo", permanent: false },
       { source: "/sample", destination: "/sites/sample/photo", permanent: false },
       { source: "/sites/:id", destination: "/sites/:id/photo", permanent: false },
