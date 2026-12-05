@@ -545,3 +545,14 @@ If time runs short, drop from the bottom: deploy before render, so a rough-but-p
 | Pattern: deterministic seed per run so every option meets the same days | The core fairness rule (§5.3). |
 
 Not taken: the discrete-event kernel (factories have machines and buffers, roads have lanes and queues), the agent crew, Better Auth, the monorepo and Turbo, R2 and World Labs. DetourSim is one Next.js app.
+
+## 15. Walk the site with Genie 4 (added 5 Dec 2026)
+
+`/walk` turns photos of a place into a world you move through: W A S D to move, arrow keys to look, and text to change the scene live.
+
+- **One seed image.** Genie 4 takes exactly one 16:9 image in `world_setup`, so several photos become the start photo plus a description that Gemini writes from all of them, placing what the others show around the start view (`POST /api/walk/describe`, `lib/gemini/walk.ts`).
+- **Session.** `POST /api/walk/session` creates the interaction over REST (`@google/genai` 3.7.0's `interactions.create` answers 404 for `genie-4`; the REST call works) and mints a token scoped to it. The browser keeps the `auth_tokens/` prefix and passes the token as `apiKey`; the SDK then connects with `InteractionWebRTCTransport`, which renders straight into a `<video>`. The API key never reaches the browser.
+- **Why WebRTC.** Over WebSocket the frames are labelled `video/jpeg2000`; WebRTC gives a normal video track and Opus audio.
+- **Seed size.** WebRTC control messages are capped at 64 KB, so the seed is cropped to 640×360 and its JPEG quality lowered until the base64 is under 60,000 characters.
+- **Cost guard.** About $0.10 per streamed second, 120 s per session at most. The page counts down and completes the session at the chosen length, cancels it on `pagehide`, and the route caps new sessions per hour (`GENIE_SESSIONS_PER_HOUR`, default 20).
+- **Measured.** First frame about 5–10 s after Start; 1280×720 at 24 fps. `scripts/genie-probe.mts` runs a short session from Node and saves frames.
