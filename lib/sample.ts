@@ -1,0 +1,73 @@
+import type { Plan } from "./plan";
+
+/**
+ * University Chowk, Ganeshkhind Road, during the flyover and metro work.
+ * Bundled so the demo runs offline and without the database. Volumes and
+ * lengths are plausible placeholders, not traffic counts.
+ */
+export const SAMPLE_NAME = "University Chowk (sample)";
+
+export const SAMPLE_PLAN: Plan = {
+  road: {
+    name: "Ganeshkhind Road at University Chowk",
+    fromName: "Shivajinagar",
+    toName: "Aundh / Baner",
+    lanes: { ab: 3, ba: 3 },
+    lengthKm: 1.2,
+    speedKph: 30,
+  },
+  altRoutes: [
+    {
+      id: "pashan",
+      name: "Pashan Road",
+      lengthKm: 3.4,
+      lanes: 2,
+      speedKph: 25,
+      backgroundPeakVph: 1400,
+    },
+    {
+      id: "senapati",
+      name: "Senapati Bapat Road",
+      lengthKm: 4.1,
+      lanes: 2,
+      speedKph: 25,
+      backgroundPeakVph: 1800,
+    },
+  ],
+  demand: {
+    peakVph: { ab: 3300, ba: 3000 },
+    mix: { twoWheeler: 0.62, car: 0.28, bus: 0.04, truck: 0.06 },
+  },
+  phases: [
+    {
+      id: "p1-day",
+      name: "Phase 1: one lane closed, daytime",
+      closedLanes: { ab: 1, ba: 0 },
+      hours: { start: 8, end: 20 },
+      diversions: [],
+    },
+    {
+      id: "p1-night",
+      name: "Phase 1: one lane closed, night",
+      closedLanes: { ab: 1, ba: 0 },
+      hours: { start: 22, end: 6 },
+      diversions: [],
+    },
+    {
+      id: "p1-day-trucks",
+      name: "Phase 1: daytime + truck ban",
+      closedLanes: { ab: 1, ba: 0 },
+      hours: { start: 8, end: 20 },
+      diversions: [
+        {
+          id: "d1",
+          classes: ["truck"],
+          share: 1,
+          altRouteId: "pashan",
+          directions: ["ab"],
+          hours: { start: 8, end: 20 },
+        },
+      ],
+    },
+  ],
+};

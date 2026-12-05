@@ -169,7 +169,8 @@ export interface PhaseComparison {
   withDiversions: RunResult | null;               // null when the phase has no rules
 }
 
-export function compare(plan: Plan, seed?: number): PhaseComparison[];
+export interface Comparison { baseline: RunResult; phases: PhaseComparison[] }
+export function compare(plan: Plan, seed?: number): Comparison;
 ```
 
 `compare` runs the baseline once, then each phase without and with its diversions, all on `seed` (default `20261205`). The UI calls only `compare`. Internally there is one function, `simulateDay(plan, phase | null, withDiversions, seed)`, which returns raw per-vehicle waits; `compare` turns those into `RunResult`s against the baseline.
@@ -251,21 +252,23 @@ export const SAMPLE_PLAN: Plan = {
     { id: "pashan", name: "Pashan Road", lengthKm: 3.4, lanes: 2, speedKph: 25, backgroundPeakVph: 1400 },
     { id: "senapati", name: "Senapati Bapat Road", lengthKm: 4.1, lanes: 2, speedKph: 25, backgroundPeakVph: 1800 },
   ],
-  demand: { peakVph: { ab: 3600, ba: 3200 }, mix: { twoWheeler: 0.62, car: 0.28, bus: 0.04, truck: 0.06 } },
+  demand: { peakVph: { ab: 3300, ba: 3000 }, mix: { twoWheeler: 0.62, car: 0.28, bus: 0.04, truck: 0.06 } },
   phases: [
-    { id: "p1-day", name: "Phase 1: two lanes, daytime", closedLanes: { ab: 2, ba: 0 },
+    { id: "p1-day", name: "Phase 1: one lane closed, daytime", closedLanes: { ab: 1, ba: 0 },
       hours: { start: 8, end: 20 }, diversions: [] },
-    { id: "p1-night", name: "Phase 1: two lanes, night", closedLanes: { ab: 2, ba: 0 },
+    { id: "p1-night", name: "Phase 1: one lane closed, night", closedLanes: { ab: 1, ba: 0 },
       hours: { start: 22, end: 6 }, diversions: [] },
-    { id: "p1-day-trucks", name: "Phase 1: daytime + truck ban", closedLanes: { ab: 2, ba: 0 },
+    { id: "p1-day-trucks", name: "Phase 1: daytime + truck ban", closedLanes: { ab: 1, ba: 0 },
       hours: { start: 8, end: 20 },
-      diversions: [{ id: "d1", classes: ["truck", "bus"], share: 1, altRouteId: "pashan",
+      diversions: [{ id: "d1", classes: ["truck"], share: 1, altRouteId: "pashan",
                      directions: ["ab"], hours: { start: 8, end: 20 } }] },
   ],
 };
 ```
 
-The volumes and lengths are plausible placeholders, not counts. Label them as such in the demo. Tune `peakVph` once step 1 runs, so the daytime phase shows a queue of a few hundred metres and the night phase almost none. That contrast is the demo's headline.
+The volumes and lengths are plausible placeholders, not counts. Label them as such in the demo. Tuned in step 1 (`pnpm sample-report`): daytime closure gives a 1.3 km queue at 19:53 and about 6,600 extra commuter-hours a day, the same work at night about 4, and daytime with a truck ban about 360 (1,900 trucks via Pashan Road). That contrast is the demo's headline.
+
+Two lessons from tuning. The model has no drivers who give up and pick another road, so when demand stays above capacity the queue grows without limit (two of three lanes closed gave a 33 km queue); keep sample phases near capacity. And diverting buses costs 40 people per bus on the detour, which swamps a truck ban, so the sample bans trucks only.
 
 The sample photo goes in `public/sample/university-chowk.jpg`. Any photo of a multi-lane Pune arterial works; use one you took or are licensed to use.
 
@@ -522,7 +525,7 @@ Each step ends with something to show. Rough times assume about 5 hours.
 
 | # | Step | Time | Done when |
 | --- | --- | --- | --- |
-| 1 | `lib/plan.ts`, `lib/sim/*`, `lib/sample.ts`, the tests | 1 h 15 | `pnpm test` passes. A scratch script prints the sample's comparison, and daytime is clearly worse than night. Tune `peakVph`. |
+| 1 | `lib/plan.ts`, `lib/sim/*`, `lib/sample.ts`, the tests | 1 h 15 | `pnpm test` passes. `pnpm sample-report` (`scripts/sample-report.ts`, run with tsx) prints the sample's comparison, and daytime is clearly worse than night. **Done.** |
 | 2 | `/sample` page: the editor without saving, the results table, the 2D view | 1 h 15 | The sample page works with the network off. Edit lanes, re-simulate, numbers change. **Demo-able from here.** |
 | 3 | Database: schema, `db:push`, the sites routes, Save and `/sites/[id]`, the list on `/` | 45 min | A site saves, reloads with the same results, and shows in the list. |
 | 4 | Photo reader: `/api/read-photo`, "New site from photo" | 30 min | Uploading a road photo pre-fills the lane counts. |
